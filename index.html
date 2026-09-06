@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Cineflix - Important Notice</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      background:
+        radial-gradient(circle at top, #3a0008 0%, transparent 45%),
+        linear-gradient(135deg, #050505, #100006, #050505);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .notice-page {
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 25px;
+      position: relative;
+    }
+
+    .notice-page::before {
+      content: "";
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      background: #e50914;
+      filter: blur(140px);
+      opacity: 0.18;
+      top: 10%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .notice-card {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      padding: 35px 25px;
+      text-align: center;
+
+      background: rgba(20, 20, 20, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+
+      box-shadow:
+        0 20px 80px rgba(0,0,0,.7),
+        0 0 40px rgba(229,9,20,.12);
+
+      animation: show .6s ease;
+    }
+
+    @keyframes show {
+      from {
+        opacity: 0;
+        transform: translateY(25px) scale(.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .warning {
+      width: 65px;
+      height: 65px;
+      margin: 0 auto 20px;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      border-radius: 50%;
+      background: rgba(229, 9, 20, .12);
+      border: 1px solid rgba(229, 9, 20, .4);
+
+      font-size: 30px;
+      box-shadow: 0 0 30px rgba(229,9,20,.15);
+    }
+
+    h1 {
+      font-size: 25px;
+      margin-bottom: 15px;
+      font-weight: 800;
+    }
+
+    h1 span {
+      color: #ff1a2e;
+    }
+
+    .main-text {
+      color: #eee;
+      font-size: 16px;
+      line-height: 1.7;
+      margin-bottom: 20px;
+    }
+
+    .new-site {
+      margin: 22px 0;
+      padding: 18px;
+      border-radius: 16px;
+
+      background: rgba(229, 9, 20, .08);
+      border: 1px solid rgba(229, 9, 20, .25);
+    }
+
+    .new-site small {
+      display: block;
+      color: #aaa;
+      margin-bottom: 7px;
+    }
+
+    .new-site strong {
+      font-size: 21px;
+      color: #fff;
+    }
+
+    .url {
+      margin-top: 7px;
+      color: #ff3344;
+      font-size: 14px;
+      word-break: break-all;
+    }
+
+    .visit-btn {
+      display: block;
+      width: 100%;
+      padding: 16px;
+
+      border-radius: 14px;
+      background: #e50914;
+      color: white;
+
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 800;
+
+      box-shadow: 0 10px 30px rgba(229,9,20,.3);
+      transition: .2s;
+    }
+
+    .visit-btn:active {
+      transform: scale(.97);
+    }
+
+    .thanks {
+      margin-top: 20px;
+      color: #999;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .logo {
+      margin-top: 25px;
+      font-size: 13px;
+      color: #666;
+      letter-spacing: 2px;
+    }
+
+    @media (max-width: 400px) {
+      .notice-card {
+        padding: 30px 20px;
+      }
+
+      h1 {
+        font-size: 22px;
+      }
+
+      .main-text {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="notice-page">
+
+    <div class="notice-card">
+
+      <div class="warning">⚠️</div>
+
+      <h1>
+        වැදගත් <span>දැනුම්දීමයි!</span>
+      </h1>
+
+      <p class="main-text">
+        🎬 <b>Cineflix</b> වෙබ් අඩවිය තවදුරටත්
+        භාවිතා නොකරන අතර, අපගේ නව වෙබ් අඩවිය
+        වෙත මාරු වී ඇත.
+      </p>
+
+      <div class="new-site">
+        <small>🌐 අපගේ නව වෙබ් අඩවිය</small>
+
+        <strong>MovieManiaLK</strong>
+
+        <div class="url">
+          https://moviemanialk.com
+        </div>
+      </div>
+
+      <p class="main-text">
+        නවතම Movies සහ Updates ලබාගැනීම සඳහා
+        පහත Button එක Touch කර අපගේ නව වෙබ් අඩවියට
+        පිවිසෙන්න.
+      </p>
+
+      <a
+        class="visit-btn"
+        href="https://moviemanialk.com"
+      >
+        🚀 MOVIEMANIALK වෙත යන්න
+      </a>
+
+      <p class="thanks">
+        ❤️ Cineflix සමඟ මෙතෙක් රැඳී සිටි ඔබ සැමට
+        ස්තූතියි!
+      </p>
+
+      <div class="logo">
+        CINEFLIX
+      </div>
+
+    </div>
+
+  </main>
+
+</body>
+</html>
