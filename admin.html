@@ -71,6 +71,7 @@ h3{font-size:11px;margin:16px 0 10px;color:var(--t3);border-top:1px solid var(--
 .chips span{display:inline-block;padding:4px 11px;border:1px solid var(--line);border-radius:99px;cursor:pointer;font-size:12px;font-weight:700;color:var(--t2)}.chips input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
 fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:8px 12px 2px}legend{font-size:11px;font-weight:800;color:var(--t2);padding:0 6px}
 .q{display:grid;grid-template-columns:44px 2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:8px}.q b{font-size:12px}@media(max-width:560px){.q{grid-template-columns:1fr}}
+.er{display:grid;grid-template-columns:44px 1.2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:8px}.er small{display:block;color:var(--t3)}@media(max-width:560px){.er{grid-template-columns:1fr}}
 .tm{margin-bottom:6px}.tmi{display:flex;gap:10px;width:100%;text-align:left;margin-top:6px;align-items:center;font-weight:700}.tmi img{width:34px;height:50px;border-radius:4px;object-fit:cover}.tmi small{display:block;color:var(--t3)}
 .rq{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ls);flex-wrap:wrap}.rq:last-child{border:0}.rq div{flex:1;min-width:160px}.rq small{color:var(--t3);display:block;word-break:break-all}
 .pgr button:disabled{opacity:.4}
@@ -155,6 +156,16 @@ fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding
   </form>
 </dialog>
 <dialog id="sd"><form id="sf" autocomplete="off"><div class="dh"><h2 id="st"></h2><button type="button" id="sx">&times;</button></div><div class="db" id="sb"></div><div class="df"><button type="button" id="sc">Cancel</button><button class="pri">Save</button></div></form></dialog>
+<dialog id="epd">
+  <div class="dh"><h2 id="ept">Episodes</h2><button type="button" id="epx">&times;</button></div>
+  <div class="db">
+    <label><span>Search series on TMDB (to load seasons &amp; episodes)</span><div style="display:flex;gap:6px"><input id="epq" placeholder="Series name…"><button type="button" id="epb">Search</button></div></label>
+    <div id="epr" class="tm"></div>
+    <label><span>Season</span><select id="epz"></select></label>
+    <div id="epl"><div class="empty">Search a series above, or it loads automatically if the TMDB ID is set.</div></div>
+  </div>
+  <div class="df"><button type="button" id="epc">Close</button><button type="button" class="pri" id="epsv">Save episodes</button></div>
+</dialog>
 <datalist id="trs"></datalist>
 <div class="overlay" id="cOv"><div class="dialog" role="alertdialog" aria-modal="true"><h2 id="cT">Are you sure?</h2><p id="cM"></p><div class="dialog-actions"><button id="cNo">Cancel</button><button class="danger" id="cYes">Confirm</button></div></div></div>
 <div id="toast" hidden></div>
@@ -288,7 +299,7 @@ function renderT() {
     <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}${mv ? '' : ` · ${x.seasons || 0}S/${x.eps || 0}E`}${x.extId ? ' · ' + esc(x.extId) : ''}</small></td>
     <td><span class="b ${x.si ? '' : 'off'}">SI</span><span class="b ${x.en ? '' : 'off'}">EN</span><small>${esc(x.rel || '')}</small></td>
     <td>${x.up ? esc(x.up.replace('T', ' ')) : '—'}</td>
-    <td class="a"><button data-e="${esc(x.id)}">Edit</button><button class="danger" data-d="${esc(x.id)}">Delete</button></td></tr>`).join('')
+    <td class="a">${mv ? '' : `<button data-ep="${esc(x.id)}">Episodes</button>`}<button data-e="${esc(x.id)}">Edit</button><button class="danger" data-d="${esc(x.id)}">Delete</button></td></tr>`).join('')
     : `<tr><td colspan="5" class="empty">${base.length ? 'No matches.' : 'Nothing here yet. Click “+ Add”.'}</td></tr>`;
   $('#pgr').innerHTML = pages > 1 ? `<button data-pg="-1" ${pg < 2 ? 'disabled' : ''}>‹ Prev</button>Page ${pg} / ${pages}<button data-pg="1" ${pg >= pages ? 'disabled' : ''}>Next ›</button>` : '';
 }
@@ -331,6 +342,7 @@ document.querySelector('#app').addEventListener('click', async e => {
   if ((b = g('data-go'))) go(b.dataset.go);
   else if ((b = g('data-qa'))) { if (b.dataset.qa === 'tr') trForm(); else { go(b.dataset.qa === 'movie' ? 'movies' : 'tv'); openEd(null, b.dataset.qa); } }
   else if (e.target.closest('#add')) openEd(null, dtype);
+  else if ((b = g('data-ep'))) openEps(items.find(x => x.id === b.dataset.ep));
   else if ((b = g('data-e'))) openEd(items.find(x => x.id === b.dataset.e));
   else if ((b = g('data-d'))) {
     const x = items.find(i => i.id === b.dataset.d);
@@ -398,7 +410,7 @@ f.onsubmit = async e => {
   data.updated = firebase.firestore.FieldValue.serverTimestamp();
   if (!editId) { data.dl = 0; data.created = firebase.firestore.FieldValue.serverTimestamp(); }
   $('#sv').disabled = true;
-  try { await db.collection('titles').doc(id).set(data, { merge: true }); $('#ed').close(); log((editId ? 'Updated ' : 'Added ') + data.title); toast(editId ? 'Saved' : 'Title added'); }
+  try { await db.collection('titles').doc(id).set(data, { merge: true }); $('#ed').close(); log((editId ? 'Updated ' : 'Added ') + data.title); toast(editId ? 'Saved' : 'Title added'); if (!editId && tv) openEps({ ...data, id }); }
   catch (err) { toast('Save failed: ' + err.message); }
   $('#sv').disabled = false;
 };
@@ -447,6 +459,71 @@ $('#tmr').onclick = async e => {
     $$('#gen input').forEach(c => c.checked = gs.has(c.value));
     $('#tmr').innerHTML = ''; toast('Filled from TMDB. Add IMDb rating and links.');
   } catch (err) { toast(err.message); }
+};
+/* ---------- TV episodes manager (stored in titles/{id}.episodes as { "season-episode": { si, en } }) ---------- */
+let eT = null, eTv = '', eS = [], eData = {};
+const eKey = (s, n) => s + '-' + n;
+async function tvId(x) {
+  let id = String(x.extId || '').trim();
+  if (/^tt\d+$/.test(id)) { const r = await tmj(`/find/${id}?external_source=imdb_id`); id = r.tv_results[0] ? String(r.tv_results[0].id) : ''; }
+  return /^\d+$/.test(id) ? id : '';
+}
+const epKeep = () => $$('#epl .er').forEach(r => {
+  const si = r.querySelector('[data-f=si]').value.trim(), en = r.querySelector('[data-f=en]').value.trim(), k = eKey(r.dataset.s, r.dataset.n);
+  if (si || en) eData[k] = { si, en }; else delete eData[k];
+});
+async function openEps(x) {
+  if (!x) return;
+  eT = x; eTv = ''; eS = []; eData = JSON.parse(JSON.stringify(x.episodes || {}));
+  $('#ept').textContent = x.title + ' – Episodes'; $('#epq').value = x.title; $('#epr').innerHTML = ''; $('#epz').innerHTML = '';
+  $('#epl').innerHTML = '<div class="empty">Loading…</div>'; $('#epd').showModal();
+  try { const id = await tvId(x); if (id) await epLoad(id); else $('#epl').innerHTML = '<div class="empty">Search the series above to load its episodes.</div>'; }
+  catch (err) { $('#epl').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+async function epLoad(id) {
+  eTv = id; const d = await tmj('/tv/' + id);
+  eS = (d.seasons || []).filter(s => s.season_number > 0);
+  $('#epz').innerHTML = eS.map(s => `<option value="${s.season_number}">Season ${s.season_number} (${s.episode_count} episodes)</option>`).join('');
+  await epSeason();
+}
+async function epSeason() {
+  epKeep(); const s = $('#epz').value;
+  if (!s) { $('#epl').innerHTML = '<div class="empty">No seasons found.</div>'; return; }
+  $('#epl').innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const d = await tmj(`/tv/${eTv}/season/${s}`);
+    $('#epl').innerHTML = d.episodes.map(e => { const v = eData[eKey(s, e.episode_number)] || {};
+      return `<div class="er" data-s="${s}" data-n="${e.episode_number}"><b>E${e.episode_number}</b><span>${esc(e.name)}<small>${esc(e.air_date || '')}</small></span><input data-f="si" type="url" placeholder="Sinhala .srt link" value="${esc(v.si)}"><input data-f="en" type="url" placeholder="English .srt link" value="${esc(v.en)}"></div>`; }).join('') || '<div class="empty">No episodes listed on TMDB yet.</div>';
+  } catch (err) { $('#epl').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+async function epSearch() {
+  const q = $('#epq').value.trim(); if (!q) return;
+  $('#epr').innerHTML = '<div class="empty">Searching…</div>';
+  try {
+    const l = (await tmj('/search/tv?query=' + encodeURIComponent(q))).results.slice(0, 6);
+    $('#epr').innerHTML = l.length ? l.map(r => `<button type="button" class="tmi" data-i="${r.id}">${r.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${r.poster_path}" alt="">` : '<span class="nop"></span>'}<span><b>${esc(r.name)}</b><small>${(r.first_air_date || '').slice(0, 4)} · TV</small></span></button>`).join('') : '<div class="empty">No results.</div>';
+  } catch (err) { $('#epr').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+$('#epb').onclick = epSearch;
+$('#epq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); epSearch(); } };
+$('#epr').onclick = async e => {
+  const b = e.target.closest('.tmi'); if (!b) return;
+  try { epKeep(); $('#epr').innerHTML = ''; await epLoad(b.dataset.i); await db.collection('titles').doc(eT.id).set({ extId: b.dataset.i }, { merge: true }); eT.extId = b.dataset.i; }
+  catch (err) { toast(err.message); }
+};
+$('#epz').onchange = epSeason;
+$('#epx').onclick = $('#epc').onclick = () => $('#epd').close();
+$('#epsv').onclick = async () => {
+  epKeep();
+  for (const [k, v] of Object.entries(eData)) for (const fl of ['si', 'en']) if (v[fl] && !/^https?:\/\//i.test(v[fl])) return toast('Invalid link in episode ' + k + ' (must start with http)');
+  const vals = Object.values(eData), upd = { episodes: eData, updated: firebase.firestore.FieldValue.serverTimestamp() };
+  if (vals.some(v => v.si)) upd.si = true;
+  if (vals.some(v => v.en)) upd.en = true;
+  if (eS.length) { upd.seasons = Math.max(...eS.map(s => s.season_number)); upd.eps = eS.reduce((a, s) => a + s.episode_count, 0); upd.seasonEps = Object.fromEntries(eS.map(s => [String(s.season_number), s.episode_count])); }
+  $('#epsv').disabled = true;
+  try { await db.collection('titles').doc(eT.id).update(upd); log('Updated episodes of ' + eT.title); toast('Episodes saved'); }
+  catch (err) { toast('Save failed: ' + err.message); }
+  $('#epsv').disabled = false;
 };
 go('dash');
 </script>

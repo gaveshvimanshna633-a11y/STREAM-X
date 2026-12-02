@@ -224,7 +224,10 @@ document.addEventListener('click', e => {
   if (eg) { const [a, b] = eg.dataset.epgo.split('-'); epSet(+a, +b); return closeVc(); }
   const dl = t.closest('[data-dl]');
   if (dl) {
-    const it = find(detailId(curKey)), u = it && (dl.dataset.dl === 'Sinhala' ? it.siUrl : it.enUrl);
+    const it = find(detailId(curKey)), s0 = $('#sSel'), si = dl.dataset.dl === 'Sinhala';
+    const byEp = !!(it && s0 && it.episodes && Object.keys(it.episodes).length), ep = byEp && it.episodes[s0.value + '-' + $('#eSel').value];
+    if (byEp && !(ep && (si ? ep.si : ep.en))) return toast(`S${s0.value} E${$('#eSel').value} සඳහා ${dl.dataset.dl} subtitle එකක් තාම නැහැ.`);
+    const u = it && (byEp ? (si ? ep.si : ep.en) : (si ? it.siUrl : it.enUrl));
     if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); window.open(u, '_blank', 'noopener'); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
@@ -653,36 +656,42 @@ function openVc(k) {
 
 /* ---------- TV episode navigation: All Episodes / Previous / Next ---------- */
 let epX = null;
-const epPer = x => Math.max(1, Math.round(x.eps / x.seasons));
+const epPer = (x, sn) => { const c = x.seasonEps && +x.seasonEps[sn]; return c > 0 ? c : Math.max(1, Math.round(x.eps / x.seasons)); };
+const epHas = (x, sn, en) => { const e = x.episodes && x.episodes[sn + '-' + en]; return !!(e && (e.si || e.en)); };
 function epNav(x) {
   epX = x;
-  return `<div class="ep-nav"><button type="button" class="ep-btn" data-ep="all">All Episodes</button>
+  return `<div class="ep-nav"><div class="ep-cur" id="epCur" aria-live="polite"></div><button type="button" class="ep-btn" data-ep="all">All Episodes</button>
 <div class="ep-row"><button type="button" class="ep-btn" id="epPrev" data-ep="prev">Previous Episode</button><button type="button" class="ep-btn red" id="epNext" data-ep="next">Next Episode</button></div></div>`;
 }
 function epSync() {
   const s = $('#detail #sSel'), e = $('#detail #eSel');
   if (!s || !e || !epX) return;
-  const p = $('#epPrev'), n = $('#epNext');
-  if (p) p.disabled = +s.value === 1 && +e.value === 1;
-  if (n) n.disabled = +s.value === epX.seasons && +e.value === epPer(epX);
+  const si = +s.value, ei = +e.value, p = $('#epPrev'), n = $('#epNext'), c = $('#epCur');
+  if (p) p.disabled = si === 1 && ei === 1;
+  if (n) n.disabled = si === epX.seasons && ei === epPer(epX, si);
+  if (c) c.innerHTML = `Season ${si} &middot; Episode ${ei}${epX.episodes && Object.keys(epX.episodes).length && !epHas(epX, si, ei) ? ' <small>(subtitle එකක් තාම නැහැ)</small>' : ''}`;
 }
-function epSet(si, ei) { $('#detail #sSel').value = si; $('#detail #eSel').value = ei; epSync(); }
+function epSet(si, ei) {
+  const s = $('#detail #sSel'), e = $('#detail #eSel');
+  s.value = si;
+  e.innerHTML = Array.from({ length: epPer(epX, si) }, (_, i) => `<option>${i + 1}</option>`).join('');
+  e.value = ei; epSync();
+}
 function epAction(a) {
   const s = $('#detail #sSel'), e = $('#detail #eSel');
   if (!s || !e || !epX) return;
-  const per = epPer(epX);
   let si = +s.value, ei = +e.value;
   if (a === 'all') return openEps(si, ei);
-  if (a === 'next') { if (ei < per) ei++; else if (si < epX.seasons) { si++; ei = 1; } else return; }
-  else { if (ei > 1) ei--; else if (si > 1) { si--; ei = per; } else return; }
+  if (a === 'next') { if (ei < epPer(epX, si)) ei++; else if (si < epX.seasons) { si++; ei = 1; } else return; }
+  else { if (ei > 1) ei--; else if (si > 1) { si--; ei = epPer(epX, si); } else return; }
   epSet(si, ei);
 }
 function openEps(cs, ce) {
   closeVc();
-  const per = epPer(epX);
+  const any = !!(epX.episodes && Object.keys(epX.episodes).length);
   const body = Array.from({ length: epX.seasons }, (_, i) => i + 1).map(si =>
-    `<h4>Season ${si}</h4><div class="ep-grid">${Array.from({ length: per }, (_, j) => j + 1).map(ei =>
-      `<button type="button" class="ep-n${si === cs && ei === ce ? ' on' : ''}" data-epgo="${si}-${ei}">${ei}</button>`).join('')}</div>`).join('');
+    `<h4>Season ${si}</h4><div class="ep-grid">${Array.from({ length: epPer(epX, si) }, (_, j) => j + 1).map(ei =>
+      `<button type="button" class="ep-n${si === cs && ei === ce ? ' on' : ''}${any && !epHas(epX, si, ei) ? ' no' : ''}" data-epgo="${si}-${ei}">${ei}</button>`).join('')}</div>`).join('');
   const el = document.createElement('div');
   el.id = 'vcPop'; el.className = 'vc-pop'; el.dataset.k = 'ep';
   el.innerHTML = `<div class="vc-sheet ep-sheet" role="dialog" aria-modal="true" aria-label="All Episodes"><div class="vc-head"><h3>All Episodes</h3><button type="button" class="vc-x" data-vcx aria-label="Close">&times;</button></div><div class="ep-scroll">${body}</div></div>`;
@@ -699,12 +708,11 @@ function renderDetail(x) {
   const sim = ITEMS.filter(i => i.id !== x.id)
     .map(i => ({ i, s: (i.type === x.type ? 2 : 0) + i.genre.filter(g => x.genre.includes(g)).length }))
     .sort((p, q) => q.s - p.s || p.i.days - q.i.days).slice(0, 8).map(o => o.i);
-  const long = x.overview.length > 150;
   // Release-match notice. Default is WEB; set `rel: 'BluRay'` on an item to change it, or `rel: ''` to hide it.
   const rel = x.rel === undefined ? 'WEB' : x.rel;
   const relBox = x.si && rel ? `<div class="rl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg><span>මෙම උපසිරැසිය <b>${rel} පිටපත් සඳහා ගැළපේ</b></span></div>` : '';
   const dl = x.si
-    ? `${tv ? `<div class="sel" style="display:none" aria-hidden="true"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}
+    ? `${tv ? `<div class="sel" style="display:none" aria-hidden="true"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(epPer(x, 1))}</select></label></div>` : ''}
 <button class="btn dt-dl" data-dl="Sinhala"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>Download Sinhala Subtitle</button>`
     : `<p class="dt-none">මේකට Sinhala subtitle එකක් තාම නැහැ.</p><a class="btn dt-dl" href="#request" data-goreq>Subtitle එකක් Request කරන්න</a>`;
   $('#detail').innerHTML = `<div class="dt-top"><a class="dt-back" href="#top" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
@@ -715,7 +723,7 @@ function renderDetail(x) {
 <p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p>
 <div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
 <h2 class="dt-h">Plot (කතාව)</h2>
-<p class="dt-syn${long ? ' clamp' : ''}" id="dtSyn">${x.overview}</p>${long ? '<button class="dt-more" data-more>තව කියවන්න</button>' : ''}
+<p class="dt-syn" id="dtSyn">${x.overview}</p>
 <section class="dt-dlbox" id="dtCard">${relBox}${dl}${x.si ? videoCopy(x) : ''}${x.si && tv ? epNav(x) : ''}</section>
 ${joinCard()}
 ${contribCard(x)}
