@@ -159,10 +159,11 @@ fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding
 <dialog id="epd">
   <div class="dh"><h2 id="ept">Episodes</h2><button type="button" id="epx">&times;</button></div>
   <div class="db">
-    <label><span>Search series on TMDB (to load seasons &amp; episodes)</span><div style="display:flex;gap:6px"><input id="epq" placeholder="Series name…"><button type="button" id="epb">Search</button></div></label>
-    <div id="epr" class="tm"></div>
-    <label><span>Season</span><select id="epz"></select></label>
-    <div id="epl"><div class="empty">Search a series above, or it loads automatically if the TMDB ID is set.</div></div>
+    <div class="g2"><label><span>Season</span><select id="epz"></select></label><label><span>Episodes in this season</span><input id="epn" type="number" min="1" max="500"></label></div>
+    <div class="bar"><button type="button" id="epadd">+ Add season</button><button type="button" id="eptm">Load names from TMDB</button><button type="button" id="epbulk">Paste many links</button></div>
+    <div id="epbk" hidden><label><span>Sinhala .srt links, one per line (fills this season from Episode 1)</span><textarea id="epta" placeholder="https://…"></textarea></label><button type="button" id="epfill">Fill episodes</button></div>
+    <div id="epl"></div>
+    <p class="psub" id="epm" style="margin:10px 0 0"></p>
   </div>
   <div class="df"><button type="button" id="epc">Close</button><button type="button" class="pri" id="epsv">Save episodes</button></div>
 </dialog>
@@ -296,7 +297,7 @@ function renderT() {
   const l = base.filter(x => (!yr || String(x.year) === yr) && (!gn || (x.genre || []).includes(gn)) && (!q || (x.title || '').toLowerCase().includes(q))).sort((a, b) => (b.up || '').localeCompare(a.up || ''));
   const pages = Math.max(1, Math.ceil(l.length / 10)); pg = Math.min(Math.max(pg, 1), pages);
   $('#tb').innerHTML = l.length ? l.slice((pg - 1) * 10, pg * 10).map(x => `<tr><td>${th(x)}</td>
-    <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}${mv ? '' : ` · ${x.seasons || 0}S/${x.eps || 0}E`}${x.extId ? ' · ' + esc(x.extId) : ''}</small></td>
+    <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}${mv ? '' : ` · ${x.seasons || 0}S/${x.eps || 0}E · ${Object.keys(x.episodes || {}).length} linked`}${x.extId ? ' · ' + esc(x.extId) : ''}</small></td>
     <td><span class="b ${x.si ? '' : 'off'}">SI</span><span class="b ${x.en ? '' : 'off'}">EN</span><small>${esc(x.rel || '')}</small></td>
     <td>${x.up ? esc(x.up.replace('T', ' ')) : '—'}</td>
     <td class="a">${mv ? '' : `<button data-ep="${esc(x.id)}">Episodes</button>`}<button data-e="${esc(x.id)}">Edit</button><button class="danger" data-d="${esc(x.id)}">Delete</button></td></tr>`).join('')
@@ -460,69 +461,66 @@ $('#tmr').onclick = async e => {
     $('#tmr').innerHTML = ''; toast('Filled from TMDB. Add IMDb rating and links.');
   } catch (err) { toast(err.message); }
 };
-/* ---------- TV episodes manager (stored in titles/{id}.episodes as { "season-episode": { si, en } }) ---------- */
-let eT = null, eTv = '', eS = [], eData = {};
+/* ---------- TV episodes manager (titles/{id}.episodes = { "season-episode": { si, en } }, seasonEps = { season: count }) ---------- */
+let eT = null, eN = 1, eC = {}, eD = {}, eNm = {}, eCur = 1;
 const eKey = (s, n) => s + '-' + n;
-async function tvId(x) {
-  let id = String(x.extId || '').trim();
-  if (/^tt\d+$/.test(id)) { const r = await tmj(`/find/${id}?external_source=imdb_id`); id = r.tv_results[0] ? String(r.tv_results[0].id) : ''; }
-  return /^\d+$/.test(id) ? id : '';
-}
 const epKeep = () => $$('#epl .er').forEach(r => {
   const si = r.querySelector('[data-f=si]').value.trim(), en = r.querySelector('[data-f=en]').value.trim(), k = eKey(r.dataset.s, r.dataset.n);
-  if (si || en) eData[k] = { si, en }; else delete eData[k];
+  if (si || en) eD[k] = { si, en }; else delete eD[k];
 });
-async function openEps(x) {
+const epMsg = (t, bad) => { $('#epm').textContent = t; $('#epm').style.color = bad ? '#ff7679' : ''; };
+function epDraw(s) {
+  eCur = +s || eCur;
+  $('#epz').innerHTML = Array.from({ length: eN }, (_, i) => `<option value="${i + 1}" ${i + 1 === eCur ? 'selected' : ''}>Season ${i + 1}</option>`).join('');
+  const n = eC[eCur] || 1; $('#epn').value = n;
+  $('#epl').innerHTML = Array.from({ length: n }, (_, i) => { const k = eKey(eCur, i + 1), v = eD[k] || {};
+    return `<div class="er" data-s="${eCur}" data-n="${i + 1}"><b>E${i + 1}</b><span>${esc(eNm[k] || '')}</span><input data-f="si" placeholder="Sinhala .srt link" value="${esc(v.si)}"><input data-f="en" placeholder="English .srt link" value="${esc(v.en)}"></div>`; }).join('');
+}
+function openEps(x) {
   if (!x) return;
-  eT = x; eTv = ''; eS = []; eData = JSON.parse(JSON.stringify(x.episodes || {}));
-  $('#ept').textContent = x.title + ' – Episodes'; $('#epq').value = x.title; $('#epr').innerHTML = ''; $('#epz').innerHTML = '';
-  $('#epl').innerHTML = '<div class="empty">Loading…</div>'; $('#epd').showModal();
-  try { const id = await tvId(x); if (id) await epLoad(id); else $('#epl').innerHTML = '<div class="empty">Search the series above to load its episodes.</div>'; }
-  catch (err) { $('#epl').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+  eT = x; eD = JSON.parse(JSON.stringify(x.episodes || {})); eNm = {}; eN = Math.max(1, +x.seasons || 1);
+  const avg = Math.max(1, Math.round((+x.eps || 1) / eN)); eC = {};
+  for (let i = 1; i <= eN; i++) eC[i] = +(x.seasonEps || {})[i] || avg;
+  $('#ept').textContent = x.title + ' – Episodes'; $('#epbk').hidden = true; epMsg('');
+  epDraw(1); $('#epd').showModal();
 }
-async function epLoad(id) {
-  eTv = id; const d = await tmj('/tv/' + id);
-  eS = (d.seasons || []).filter(s => s.season_number > 0);
-  $('#epz').innerHTML = eS.map(s => `<option value="${s.season_number}">Season ${s.season_number} (${s.episode_count} episodes)</option>`).join('');
-  await epSeason();
-}
-async function epSeason() {
-  epKeep(); const s = $('#epz').value;
-  if (!s) { $('#epl').innerHTML = '<div class="empty">No seasons found.</div>'; return; }
-  $('#epl').innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const d = await tmj(`/tv/${eTv}/season/${s}`);
-    $('#epl').innerHTML = d.episodes.map(e => { const v = eData[eKey(s, e.episode_number)] || {};
-      return `<div class="er" data-s="${s}" data-n="${e.episode_number}"><b>E${e.episode_number}</b><span>${esc(e.name)}<small>${esc(e.air_date || '')}</small></span><input data-f="si" type="url" placeholder="Sinhala .srt link" value="${esc(v.si)}"><input data-f="en" type="url" placeholder="English .srt link" value="${esc(v.en)}"></div>`; }).join('') || '<div class="empty">No episodes listed on TMDB yet.</div>';
-  } catch (err) { $('#epl').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
-}
-async function epSearch() {
-  const q = $('#epq').value.trim(); if (!q) return;
-  $('#epr').innerHTML = '<div class="empty">Searching…</div>';
-  try {
-    const l = (await tmj('/search/tv?query=' + encodeURIComponent(q))).results.slice(0, 6);
-    $('#epr').innerHTML = l.length ? l.map(r => `<button type="button" class="tmi" data-i="${r.id}">${r.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${r.poster_path}" alt="">` : '<span class="nop"></span>'}<span><b>${esc(r.name)}</b><small>${(r.first_air_date || '').slice(0, 4)} · TV</small></span></button>`).join('') : '<div class="empty">No results.</div>';
-  } catch (err) { $('#epr').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
-}
-$('#epb').onclick = epSearch;
-$('#epq').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); epSearch(); } };
-$('#epr').onclick = async e => {
-  const b = e.target.closest('.tmi'); if (!b) return;
-  try { epKeep(); $('#epr').innerHTML = ''; await epLoad(b.dataset.i); await db.collection('titles').doc(eT.id).set({ extId: b.dataset.i }, { merge: true }); eT.extId = b.dataset.i; }
-  catch (err) { toast(err.message); }
+$('#epz').onchange = () => { epKeep(); epDraw($('#epz').value); };
+$('#epn').onchange = () => { epKeep(); eC[eCur] = Math.min(500, Math.max(1, +$('#epn').value || 1)); epDraw(eCur); };
+$('#epadd').onclick = () => { epKeep(); eN++; eC[eN] = 1; epDraw(eN); };
+$('#epbulk').onclick = () => { $('#epbk').hidden = !$('#epbk').hidden; };
+$('#epfill').onclick = () => {
+  epKeep(); const l = $('#epta').value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!l.length) return epMsg('Paste at least one link.', true);
+  if (l.length > (eC[eCur] || 1)) eC[eCur] = Math.min(500, l.length);
+  l.forEach((u, i) => { const k = eKey(eCur, i + 1); eD[k] = { si: u, en: (eD[k] || {}).en || '' }; });
+  $('#epta').value = ''; $('#epbk').hidden = true; epDraw(eCur); epMsg(l.length + ' links filled. Press Save episodes.');
 };
-$('#epz').onchange = epSeason;
+$('#eptm').onclick = async () => {
+  epMsg('Loading from TMDB…');
+  try {
+    epKeep(); let id = String(eT.extId || '').trim();
+    if (/^tt\d+$/.test(id)) { const r = await tmj(`/find/${id}?external_source=imdb_id`); id = r.tv_results[0] ? String(r.tv_results[0].id) : ''; }
+    if (!/^\d+$/.test(id)) { const r = await tmj('/search/tv?query=' + encodeURIComponent(eT.title)); if (!r.results.length) throw new Error('Series not found on TMDB'); id = String(r.results[0].id); }
+    const d = await tmj('/tv/' + id), ss = (d.seasons || []).filter(x => x.season_number > 0);
+    if (!ss.length) throw new Error('No seasons on TMDB');
+    eN = Math.max(...ss.map(x => x.season_number)); eC = {}; ss.forEach(x => eC[x.season_number] = x.episode_count || 1);
+    for (let i = 1; i <= eN; i++) eC[i] = eC[i] || 1;
+    for (const x of ss) { const sd = await tmj(`/tv/${id}/season/${x.season_number}`); (sd.episodes || []).forEach(e => eNm[eKey(x.season_number, e.episode_number)] = e.name); }
+    eT.extId = eT.extId || id; epDraw(Math.min(eCur, eN)); epMsg('Loaded ' + ss.length + ' season(s) from TMDB.');
+  } catch (err) { epMsg('TMDB failed (' + err.message + '). You can still add links manually.', true); }
+};
 $('#epx').onclick = $('#epc').onclick = () => $('#epd').close();
 $('#epsv').onclick = async () => {
   epKeep();
-  for (const [k, v] of Object.entries(eData)) for (const fl of ['si', 'en']) if (v[fl] && !/^https?:\/\//i.test(v[fl])) return toast('Invalid link in episode ' + k + ' (must start with http)');
-  const vals = Object.values(eData), upd = { episodes: eData, updated: firebase.firestore.FieldValue.serverTimestamp() };
+  for (const [k, v] of Object.entries(eD)) for (const fl of ['si', 'en']) if (v[fl] && !/^https?:\/\//i.test(v[fl])) return epMsg('Episode ' + k.replace('-', ' E') + ': link must start with http:// or https://', true);
+  const vals = Object.values(eD), seasonEps = {}; for (let i = 1; i <= eN; i++) seasonEps[String(i)] = eC[i] || 1;
+  const upd = { episodes: eD, seasons: eN, seasonEps, eps: Object.values(seasonEps).reduce((a, n) => a + n, 0), updated: firebase.firestore.FieldValue.serverTimestamp() };
   if (vals.some(v => v.si)) upd.si = true;
   if (vals.some(v => v.en)) upd.en = true;
-  if (eS.length) { upd.seasons = Math.max(...eS.map(s => s.season_number)); upd.eps = eS.reduce((a, s) => a + s.episode_count, 0); upd.seasonEps = Object.fromEntries(eS.map(s => [String(s.season_number), s.episode_count])); }
-  $('#epsv').disabled = true;
-  try { await db.collection('titles').doc(eT.id).update(upd); log('Updated episodes of ' + eT.title); toast('Episodes saved'); }
-  catch (err) { toast('Save failed: ' + err.message); }
+  if (eT.extId) upd.extId = String(eT.extId);
+  $('#epsv').disabled = true; epMsg('Saving…');
+  try { await db.collection('titles').doc(String(eT.id)).update(upd); log('Updated episodes of ' + eT.title); eT.episodes = eD; toast('Episodes saved'); epMsg('Saved ✓ (' + vals.filter(v => v.si).length + ' Sinhala, ' + vals.filter(v => v.en).length + ' English links)'); }
+  catch (err) { epMsg('Save failed: ' + (err.code || '') + ' ' + err.message, true); toast('Save failed: ' + err.message); }
   $('#epsv').disabled = false;
 };
 go('dash');
