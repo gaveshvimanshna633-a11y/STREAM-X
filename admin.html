@@ -20,9 +20,6 @@ button:hover{border-color:#555}.pri{background:var(--red);border-color:var(--red
 .box{width:100%;max-width:360px;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:24px}
 .box h1{margin:0 0 4px;font-size:20px}.box p{color:var(--mu);margin:0 0 16px}
 .err{color:#ff6b7f;min-height:20px;margin:8px 0 0}
-header.top{position:sticky;top:0;z-index:5;background:rgba(8,8,8,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
-header .wrap{display:flex;align-items:center;gap:12px;padding:10px 16px}header b{font-size:16px}header b i{color:var(--red);font-style:normal}
-.tabs{display:flex;gap:6px;margin-left:auto}.tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.bar input{flex:1;min-width:150px}.bar select{width:auto}
 .tw{overflow-x:auto;border:1px solid var(--ln);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:620px}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--ln);vertical-align:middle}th{font-size:12px;color:var(--mu);font-weight:600}
@@ -47,6 +44,23 @@ fieldset{border:1px solid var(--ln);border-radius:10px;margin:0 0 10px;padding:8
 .tm{margin-bottom:6px}.tmi{display:flex;gap:10px;width:100%;text-align:left;margin-top:6px;align-items:center}.tmi img{width:34px;height:50px;border-radius:4px;object-fit:cover}.tmi small{display:block;color:var(--mu)}
 .rq{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln)}.rq:last-child{border:0}.rq div{flex:1;min-width:0}.rq a{color:#7cc4ff;word-break:break-all}.rq small{color:var(--mu);display:block}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;border:1px solid var(--ln);padding:10px 16px;border-radius:10px;z-index:99}
+#app{display:flex;min-height:100vh}
+.side{position:sticky;top:0;height:100vh;width:232px;flex:none;background:#0d0d0d;border-right:1px solid var(--ln);display:flex;flex-direction:column;padding:14px 10px;transition:width .2s;z-index:20}
+.brand{font-weight:800;padding:6px 10px 16px;white-space:nowrap}.brand i{color:var(--red);font-style:normal}.brand small{display:block;font-size:10px;color:var(--mu);letter-spacing:.14em}
+#nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.side button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;border-radius:8px;padding:10px;color:var(--mu);text-align:left;white-space:nowrap}
+.side button:hover{background:#181818;color:#fff}.side button[aria-current=true]{background:rgba(229,9,37,.14);color:#fff;box-shadow:inset 3px 0 var(--red)}
+.side em{margin-left:auto;font-style:normal;font-size:11px;background:#222;border-radius:99px;padding:0 7px}.side em:empty{display:none}
+body.mini .side{width:64px}body.mini .side span,body.mini .side em,body.mini .brand small,body.mini .brand b{display:none}
+.main{flex:1;min-width:0}.bd{display:none}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;padding:10px 16px;background:rgba(8,8,8,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+.topbar h1{font-size:16px;margin:0}.topbar #who{margin-left:auto;color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:800px){.side{position:fixed;left:0;top:0;transform:translateX(-100%);width:240px!important;transition:transform .2s}body.nav-open .side{transform:none}body.nav-open .bd{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:15}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}.st{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px}.st b{display:block;font-size:26px}.st span{color:var(--mu);font-size:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin-top:14px}.pn{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}.pn h2{font-size:13px;margin:0 0 8px;color:var(--mu)}
+.li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--ln)}.li:first-of-type{border:0}.li div{flex:1;min-width:0}.li small{display:block;color:var(--mu)}.th{width:34px;height:50px;object-fit:cover;border-radius:5px;background:#222;flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.av{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#222;flex:none;display:block}
+.pgr{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;color:var(--mu)}button:disabled{opacity:.4;cursor:default}
 [hidden]{display:none!important}
 </style>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -66,28 +80,22 @@ fieldset{border:1px solid var(--ln);border-radius:10px;margin:0 0 10px;padding:8
 </div>
 
 <div id="app" hidden>
-  <header class="top"><div class="wrap">
-    <b>MOVIEMANIA<i>LK</i> Admin</b>
-    <div class="tabs">
-      <button data-tab="titles" aria-pressed="true">Titles <span id="nT"></span></button>
-      <button data-tab="reqs" aria-pressed="false">Requests <span id="nR"></span></button>
-      <button id="out">Logout</button>
-    </div>
-  </div></header>
-
-  <main class="wrap">
-    <section id="pTitles">
-      <div class="bar">
-        <input id="q" type="search" placeholder="Search title or year…">
-        <select id="ft"><option value="">All types</option><option value="movie">Movie</option><option value="series">TV Series</option><option value="kdrama">K-Drama</option><option value="anime">Anime</option></select>
-        <button class="pri" id="add">+ Add title</button>
-      </div>
-      <div class="tw"><table><thead><tr><th></th><th>Title</th><th>Subtitles</th><th>Uploaded</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
-    </section>
-    <section id="pReqs" hidden>
-      <div class="tw" id="rb"></div>
-    </section>
-  </main>
+  <aside class="side"><div class="brand"><b>MOVIEMANIA<i>LK</i></b><small>SUB ADMIN</small></div><nav id="nav"></nav>
+    <button id="out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/></svg><span>Logout</span></button></aside>
+  <div class="bd" id="bd"></div>
+  <div class="main">
+    <header class="topbar"><button id="mb" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1 id="ptitle"></h1><span id="who"></span></header>
+    <main class="wrap">
+      <section id="s_dash"><div class="stats" id="stats"></div>
+        <div class="bar"><button class="pri" data-qa="movie">+ Add movie</button><button class="pri" data-qa="series">+ Add TV series</button><button data-qa="tr">+ Add translator</button></div>
+        <div class="cols"><div class="pn"><h2>Recently added</h2><div id="dAdd"></div></div><div class="pn"><h2>Recently updated</h2><div id="dUpd"></div></div><div class="pn"><h2>Recent admin activity</h2><div id="dAct"></div></div></div></section>
+      <section id="s_titles" hidden>
+        <div class="bar"><input id="q" type="search" placeholder="Search title…"><select id="fy"></select><select id="fg"></select><button class="pri" id="add">+ Add</button></div>
+        <div class="tw"><table><thead><tr><th></th><th>Title</th><th>Subtitles</th><th>Uploaded</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div><div class="pgr" id="pgr"></div></section>
+      <section id="s_gen" hidden><div class="bar"><button class="pri" data-ga>+ Add genre</button><button data-gseed>Import default genres</button></div><div id="gl"></div></section>
+      <section id="s_tr" hidden><div class="bar"><button class="pri" data-qa="tr">+ Add translator</button></div><div id="tl"></div></section>
+      <section id="s_rq" hidden><div class="bar"><input id="rs" type="search" placeholder="Search requests…"><select id="rf"><option value="">All statuses</option><option>pending</option><option>approved</option><option>rejected</option><option>completed</option></select></div><div class="tw" id="rb"></div></section>
+    </main></div>
 </div>
 
 <dialog id="ed">
@@ -118,8 +126,9 @@ fieldset{border:1px solid var(--ln);border-radius:10px;margin:0 0 10px;padding:8
       <div class="g2">
         <label><span>Sinhala .srt download link</span><input name="siUrl" type="url" placeholder="https://…"></label>
         <label><span>English .srt download link</span><input name="enUrl" type="url" placeholder="https://…"></label>
-        <label><span>Release match</span><select name="rel"><option>WEB</option><option>BluRay</option><option value="">Hide notice</option></select></label>
-        <label><span>Contributor id</span><input name="by" placeholder="nilantha"></label>
+        <label><span>Video compatibility (pick or type your own; empty hides)</span><input name="rel" list="rels"></label><datalist id="rels"><option>WEB</option><option>BluRay</option><option>WEB-DL</option><option>HDTV</option><option>HDRip</option><option>Other</option></datalist>
+        <label><span>Translator</span><input name="by" list="trs" placeholder="nilantha"></label>
+        <label><span>IMDb / TMDB ID</span><input name="extId" placeholder="tt1160419 or 693134"></label>
       </div>
       <h3>Matching video files</h3>
       <div id="src"></div>
@@ -127,6 +136,8 @@ fieldset{border:1px solid var(--ln);border-radius:10px;margin:0 0 10px;padding:8
     <div class="df"><button type="button" id="cx">Cancel</button><button class="pri" id="sv">Save</button></div>
   </form>
 </dialog>
+<dialog id="sd"><form id="sf" autocomplete="off"><div class="dh"><h2 id="st"></h2><button type="button" id="sx">&times;</button></div><div class="db" id="sb"></div><div class="df"><button type="button" id="sc">Cancel</button><button class="pri">Save</button></div></form></dialog>
+<datalist id="trs"></datalist>
 <div id="toast" hidden></div>
 
 <script>
@@ -153,7 +164,7 @@ const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.g
 const imgPath = s => { s = (s || '').trim(); const m = s.match(/\/t\/p\/[^/]+(\/[^/?#]+)/); s = m ? m[1] : s; return s && !/^https?:/.test(s) && s[0] !== '/' ? '/' + s : s; };
 const imgSrc = p => !p ? '' : /^https?:/.test(p) ? p : 'https://image.tmdb.org/t/p/w154' + p;
 
-let db, auth, items = [], reqs = [], editId = null, unsub = [];
+let db, auth, items = [], reqs = [], gens = [], trs = [], acts = [], editId = null, unsub = [];
 
 window.addEventListener('load', () => {
   firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore();
@@ -167,8 +178,11 @@ window.addEventListener('load', () => {
     $('#login').hidden = !!ok; $('#app').hidden = !ok;
     unsub.forEach(f => f()); unsub = [];
     if (!ok) return;
-    unsub.push(db.collection('titles').onSnapshot(s => { items = s.docs.map(d => ({ ...d.data(), id: d.id })); renderT(); }, e => toast('Titles: ' + e.message)));
-    unsub.push(db.collection('requests').orderBy('t', 'desc').onSnapshot(s => { reqs = s.docs.map(d => ({ ...d.data(), id: d.id })); renderR(); }, e => toast('Requests: ' + e.message)));
+    $('#who').textContent = u.email;
+    const L = (c, fn, q) => unsub.push((q || db.collection(c)).onSnapshot(sn => { fn(sn.docs.map(d => ({ ...d.data(), id: d.id }))); renderAll(); }, e => toast(c + ': ' + e.message)));
+    L('titles', d => items = d); L('genres', d => gens = d); L('translators', d => trs = d);
+    L('requests', d => reqs = d, db.collection('requests').orderBy('t', 'desc'));
+    L('activity', d => acts = d, db.collection('activity').orderBy('t', 'desc').limit(8));
   });
 });
 
@@ -180,53 +194,153 @@ $('#lf').onsubmit = async e => {
 };
 $('#out').onclick = () => auth.signOut();
 
-/* ---------- Tabs ---------- */
-$$('[data-tab]').forEach(b => b.onclick = () => {
-  $$('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  $('#pTitles').hidden = b.dataset.tab !== 'titles'; $('#pReqs').hidden = b.dataset.tab !== 'reqs';
+/* ---------- Helpers ---------- */
+const ms = t => (t && t.toMillis ? t.toMillis() : 0), fd = t => (ms(t) ? new Date(ms(t)).toLocaleString() : '');
+const slug = x => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const safe = u => (/^https?:\/\//i.test(u || '') ? u : '');
+const allG = () => [...new Set([...GENRES, ...gens.map(g => g.name)])].sort();
+const log = m => db.collection('activity').add({ m, u: auth.currentUser && auth.currentUser.email, t: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+const ic = d => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const th = x => (x.poster ? `<img class="th" src="${esc(imgSrc(x.poster))}" alt="" loading="lazy">` : '<span class="nop"></span>');
+
+/* ---------- Navigation ---------- */
+const NAV = [['dash', 'Dashboard', 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z'], ['movies', 'Movies', 'M4 4h16v16H4zM4 9h16M9 4v16'], ['tv', 'TV Series', 'M3 6h18v12H3zM8 21h8'],
+  ['gen', 'Genres', 'M4 7h16M4 12h10M4 17h6'], ['tr', 'Translators', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0'], ['rq', 'Requests', 'M4 5h16v11H8l-4 4z']];
+let view = 'dash', pg = 1;
+$('#nav').innerHTML = NAV.map(([k, n, d]) => `<button data-go="${k}">${ic(d)}<span>${n}</span><em id="n_${k}"></em></button>`).join('');
+function go(k) {
+  view = k; pg = 1;
+  $$('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.go === k));
+  const T = k === 'movies' || k === 'tv';
+  $('#s_dash').hidden = k !== 'dash'; $('#s_titles').hidden = !T; $('#s_gen').hidden = k !== 'gen'; $('#s_tr').hidden = k !== 'tr'; $('#s_rq').hidden = k !== 'rq';
+  $('#ptitle').textContent = NAV.find(n => n[0] === k)[1];
+  document.body.classList.remove('nav-open'); renderAll();
+}
+function renderAll() {
+  const c = { movies: items.filter(x => x.type === 'movie').length, tv: items.filter(x => x.type !== 'movie').length, gen: gens.length, tr: trs.length, rq: reqs.filter(r => !r.status || r.status === 'pending').length };
+  for (const k in c) { const n = $('#n_' + k); if (n) n.textContent = c[k] || ''; }
+  $('#trs').innerHTML = trs.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  $$('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.go === view));
+  renderD(); renderT(); renderG(); renderTr(); renderR();
+}
+$('#mb').onclick = () => (matchMedia('(max-width:800px)').matches ? document.body.classList.toggle('nav-open') : document.body.classList.toggle('mini'));
+$('#bd').onclick = () => document.body.classList.remove('nav-open');
+
+/* ---------- Generic small form ---------- */
+let sCb = null;
+function sform(title, fields, v, cb) {
+  $('#st').textContent = title; sCb = cb;
+  $('#sb').innerHTML = fields.map(([n, l, t]) => `<label><span>${l}</span>${t === 'area' ? `<textarea name="${n}">${esc(v[n])}</textarea>` : `<input name="${n}" type="${t || 'text'}" value="${esc(v[n])}">`}</label>`).join('');
+  $('#sd').showModal();
+}
+$('#sf').onsubmit = async e => { e.preventDefault(); try { await sCb(Object.fromEntries(new FormData(e.target))); $('#sd').close(); toast('Saved'); } catch (err) { toast(err.message); } };
+$('#sx').onclick = $('#sc').onclick = () => $('#sd').close();
+
+/* ---------- Dashboard (real values only) ---------- */
+function renderD() {
+  if (view !== 'dash') return;
+  const sum = k => items.reduce((a, x) => a + (+x[k] || 0), 0), m = items.filter(x => x.type === 'movie').length;
+  const S = [['Total subtitles', items.filter(x => x.si).length + items.filter(x => x.en).length], ['Movies', m], ['TV series', items.length - m], ['Episodes', sum('eps')], ['Translators', trs.length], ['Downloads', sum('dl')]];
+  $('#stats').innerHTML = S.map(([n, v]) => `<div class="st"><b>${v.toLocaleString()}</b><span>${n}</span></div>`).join('');
+  const top = k => [...items].filter(x => ms(x[k])).sort((a, b) => ms(b[k]) - ms(a[k])).slice(0, 5)
+    .map(x => `<div class="li">${th(x)}<div><b>${esc(x.title)}</b><small>${TL[x.type] || ''} · ${fd(x[k])}</small></div></div>`).join('') || '<div class="empty">Nothing yet.</div>';
+  $('#dAdd').innerHTML = top('created'); $('#dUpd').innerHTML = top('updated');
+  $('#dAct').innerHTML = acts.map(a => `<div class="li"><div>${esc(a.m)}<small>${esc(a.u || '')} · ${fd(a.t)}</small></div></div>`).join('') || '<div class="empty">No activity yet.</div>';
+}
+
+/* ---------- Movies / TV series ---------- */
+function renderT() {
+  if (view !== 'movies' && view !== 'tv') return;
+  const mv = view === 'movies', base = items.filter(x => (mv ? x.type === 'movie' : x.type !== 'movie'));
+  const keep = (e, h) => { const v = e.value; e.innerHTML = h; e.value = v; };
+  keep($('#fy'), '<option value="">All years</option>' + [...new Set(base.map(x => x.year))].sort((a, b) => b - a).map(y => `<option>${y}</option>`).join(''));
+  keep($('#fg'), '<option value="">All genres</option>' + allG().map(g => `<option>${esc(g)}</option>`).join(''));
+  const q = $('#q').value.trim().toLowerCase(), yr = $('#fy').value, gn = $('#fg').value;
+  const l = base.filter(x => (!yr || String(x.year) === yr) && (!gn || (x.genre || []).includes(gn)) && (!q || (x.title || '').toLowerCase().includes(q))).sort((a, b) => (b.up || '').localeCompare(a.up || ''));
+  const pages = Math.max(1, Math.ceil(l.length / 10)); pg = Math.min(Math.max(pg, 1), pages);
+  $('#tb').innerHTML = l.length ? l.slice((pg - 1) * 10, pg * 10).map(x => `<tr><td>${th(x)}</td>
+    <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}${mv ? '' : ` · ${x.seasons || 0}S/${x.eps || 0}E`}${x.extId ? ' · ' + esc(x.extId) : ''}</small></td>
+    <td><span class="b ${x.si ? '' : 'off'}">SI</span><span class="b ${x.en ? '' : 'off'}">EN</span><small>${esc(x.rel || '')}</small></td>
+    <td>${x.up ? esc(x.up.replace('T', ' ')) : '—'}</td>
+    <td class="a"><button data-e="${esc(x.id)}">Edit</button><button class="danger" data-d="${esc(x.id)}">Delete</button></td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${base.length ? 'No matches.' : 'Nothing here yet. Click “+ Add”.'}</td></tr>`;
+  $('#pgr').innerHTML = pages > 1 ? `<button data-pg="-1" ${pg < 2 ? 'disabled' : ''}>‹ Prev</button>Page ${pg} / ${pages}<button data-pg="1" ${pg >= pages ? 'disabled' : ''}>Next ›</button>` : '';
+}
+$('#q').oninput = $('#fy').onchange = $('#fg').onchange = () => { pg = 1; renderT(); };
+
+/* ---------- Genres ---------- */
+function renderG() {
+  if (view !== 'gen') return;
+  $('#gl').innerHTML = gens.length ? `<div class="tw"><table><thead><tr><th>Genre</th><th>Slug</th><th>Subtitles</th><th></th></tr></thead><tbody>${[...gens].sort((a, b) => a.name.localeCompare(b.name)).map(g =>
+    `<tr><td><b>${esc(g.name)}</b></td><td>${esc(g.slug)}</td><td>${items.filter(x => (x.genre || []).includes(g.name)).length}</td><td class="a"><button data-ge="${esc(g.id)}">Edit</button><button class="danger" data-gd="${esc(g.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">No genres yet. Add one, or import the defaults.</div>';
+}
+const genreForm = g => sform(g ? 'Edit genre' : 'Add genre', [['name', 'Genre name'], ['slug', 'Slug']], g || {}, async d => {
+  const n = d.name.trim(); if (n.length < 2) throw new Error('Enter a genre name');
+  const sl = slug(d.slug || n); await db.collection('genres').doc(g ? g.id : sl).set({ name: n, slug: sl }); log((g ? 'Edited' : 'Added') + ' genre ' + n);
 });
 
-/* ---------- Titles list ---------- */
-function renderT() {
-  const q = $('#q').value.trim().toLowerCase(), ty = $('#ft').value;
-  $('#nT').textContent = `(${items.length})`;
-  const l = items.filter(x => (!ty || x.type === ty) && (!q || (x.title || '').toLowerCase().includes(q) || String(x.year) === q))
-    .sort((a, b) => (b.up || '').localeCompare(a.up || ''));
-  $('#tb').innerHTML = l.length ? l.map(x => `<tr>
-    <td>${x.poster ? `<img src="${esc(imgSrc(x.poster))}" alt="" loading="lazy">` : '<span class="nop"></span>'}</td>
-    <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}</small></td>
-    <td><span class="b ${x.si ? '' : 'off'}">SI</span><span class="b ${x.en ? '' : 'off'}">EN</span></td>
-    <td>${x.up ? esc(x.up.replace('T', ' ')) : '—'}</td>
-    <td class="a"><button data-e="${x.id}">Edit</button><button class="danger" data-d="${x.id}">Delete</button></td></tr>`).join('')
-    : `<tr><td colspan="5" class="empty">${items.length ? 'No matches.' : 'No titles yet. Click “+ Add title”.'}</td></tr>`;
+/* ---------- Translators ---------- */
+function renderTr() {
+  if (view !== 'tr') return;
+  $('#tl').innerHTML = trs.length ? `<div class="cards">${trs.map(t => {
+    const l = items.filter(x => x.by === t.id), links = [['fb', 'Facebook'], ['tg', 'Telegram'], ['wa', 'WhatsApp']].filter(([k]) => safe(t[k])).map(([k, n]) => `<a href="${esc(safe(t[k]))}" target="_blank" rel="noopener">${n}</a>`).join(' · ');
+    return `<div class="pn"><div class="li">${safe(t.photo) ? `<img class="av" src="${esc(t.photo)}" alt="">` : '<span class="av"></span>'}<div><b>${esc(t.name)}</b><small>Joined ${esc(t.joined || '—')} · id: ${esc(t.id)}</small></div></div>
+    <p style="color:var(--mu);margin:4px 0">${esc(t.bio || '')}</p><small>${links}</small>
+    <details><summary>${l.length} subtitle${l.length === 1 ? '' : 's'}</summary>${l.map(x => `<div class="li"><div>${esc(x.title)}<small>${esc(x.year)}</small></div></div>`).join('')}</details>
+    <div style="margin-top:8px"><button data-te="${esc(t.id)}">Edit</button> <button class="danger" data-td="${esc(t.id)}">Delete</button></div></div>`;
+  }).join('')}</div>` : '<div class="empty">No translators yet.</div>';
 }
-$('#q').oninput = $('#ft').onchange = renderT;
-$('#tb').onclick = async e => {
-  const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
-  if (ed) openEd(items.find(x => x.id === ed.dataset.e));
-  if (dl) {
-    const x = items.find(i => i.id === dl.dataset.d);
-    if (x && confirm(`Delete “${x.title}”? This cannot be undone.`)) db.collection('titles').doc(x.id).delete().then(() => toast('Deleted')).catch(err => toast(err.message));
+const trForm = t => sform(t ? 'Edit translator' : 'Add translator', [['name', 'Name'], ['photo', 'Profile picture / logo URL', 'url'], ['bio', 'Short bio', 'area'], ['joined', 'Joined date', 'date'], ['fb', 'Facebook link', 'url'], ['tg', 'Telegram link', 'url'], ['wa', 'WhatsApp link', 'url']],
+  t || { joined: new Date().toISOString().slice(0, 10) }, async d => {
+    d.name = d.name.trim(); if (d.name.length < 2) throw new Error('Enter a name');
+    for (const k of ['photo', 'fb', 'tg', 'wa']) { d[k] = d[k].trim(); if (d[k] && !/^https?:\/\//i.test(d[k])) throw new Error('Links must start with http:// or https://'); }
+    await db.collection('translators').doc(t ? t.id : slug(d.name)).set(d); log((t ? 'Edited' : 'Added') + ' translator ' + d.name);
+  });
+
+/* ---------- Click handling ---------- */
+document.querySelector('#app').addEventListener('click', async e => {
+  const g = k => e.target.closest('[' + k + ']'); let b;
+  const dtype = view === 'movies' ? 'movie' : 'series';
+  if ((b = g('data-go'))) go(b.dataset.go);
+  else if ((b = g('data-qa'))) { if (b.dataset.qa === 'tr') trForm(); else { go(b.dataset.qa === 'movie' ? 'movies' : 'tv'); openEd(null, b.dataset.qa); } }
+  else if (e.target.closest('#add')) openEd(null, dtype);
+  else if ((b = g('data-e'))) openEd(items.find(x => x.id === b.dataset.e));
+  else if ((b = g('data-d'))) {
+    const x = items.find(i => i.id === b.dataset.d);
+    if (x && confirm(`Delete “${x.title}”? This cannot be undone.`)) db.collection('titles').doc(x.id).delete().then(() => { log('Deleted ' + x.title); toast('Deleted'); }).catch(err => toast(err.message));
   }
-};
+  else if ((b = g('data-pg'))) { pg += +b.dataset.pg; renderT(); }
+  else if (g('data-ga')) genreForm();
+  else if (g('data-gseed')) { try { const bt = db.batch(); GENRES.forEach(n => bt.set(db.collection('genres').doc(slug(n)), { name: n, slug: slug(n) })); await bt.commit(); log('Imported default genres'); toast('Imported'); } catch (err) { toast(err.message); } }
+  else if ((b = g('data-ge'))) genreForm(gens.find(x => x.id === b.dataset.ge));
+  else if ((b = g('data-gd'))) { const x = gens.find(i => i.id === b.dataset.gd); if (x && confirm(`Delete genre “${x.name}”? Titles keep their tag.`)) db.collection('genres').doc(x.id).delete().then(() => log('Deleted genre ' + x.name)).catch(err => toast(err.message)); }
+  else if ((b = g('data-te'))) trForm(trs.find(x => x.id === b.dataset.te));
+  else if ((b = g('data-td'))) { const x = trs.find(i => i.id === b.dataset.td); if (x && confirm(`Delete translator “${x.name}”?`)) db.collection('translators').doc(x.id).delete().then(() => log('Deleted translator ' + x.name)).catch(err => toast(err.message)); }
+  else if ((b = g('data-add'))) { const r = reqs.find(x => x.id === b.dataset.add); go('movies'); openEd(null, 'movie'); el('title').value = r.name; $('#tmq').value = r.name; tmSearch(); }
+  else if ((b = g('data-rd'))) { const r = reqs.find(x => x.id === b.dataset.rd); if (r && confirm(`Delete request “${r.name}”?`)) db.collection('requests').doc(r.id).delete().then(() => log('Deleted request ' + r.name)).catch(err => toast(err.message)); }
+});
+document.querySelector('#app').addEventListener('change', e => {
+  const s = e.target.closest('[data-rs]'); if (!s) return;
+  db.collection('requests').doc(s.dataset.rs).update({ status: s.value }).then(() => log('Request marked ' + s.value)).catch(err => toast(err.message));
+});
 
 /* ---------- Editor ---------- */
 const f = $('#f'), el = n => f.elements[n];
-function openEd(x) {
+function openEd(x, dt) {
   f.reset(); $('#tmr').innerHTML = ''; editId = x ? x.id : null;
   $('#et').textContent = x ? 'Edit title' : 'Add title';
-  const d = x || { year: new Date().getFullYear(), type: 'movie', si: true, rel: 'WEB', by: 'nilantha', up: nowLocal(), seasons: 0, eps: 0 };
-  ['title','year','type','up','overview','tagline','rating','tmdb','seasons','eps','siUrl','enUrl','rel','by'].forEach(n => el(n).value = d[n] ?? '');
+  const d = x || { year: new Date().getFullYear(), type: dt || 'movie', si: true, rel: 'WEB', by: 'nilantha', up: nowLocal(), seasons: 0, eps: 0 };
+  ['title','year','type','up','overview','tagline','rating','tmdb','seasons','eps','siUrl','enUrl','rel','by','extId'].forEach(n => el(n).value = d[n] ?? '');
   el('poster').value = d.poster || ''; el('back').value = d.back || '';
   el('si').checked = !!d.si; el('en').checked = !!d.en;
-  $$('#gen input').forEach(c => c.checked = (d.genre || []).includes(c.value));
+  $('#gen').innerHTML = allG().map(g => `<label><input type="checkbox" name="g" value="${esc(g)}" ${(d.genre || []).includes(g) ? 'checked' : ''}><span>${esc(g)}</span></label>`).join('');
   $$('#src input').forEach(i => {
     const { k, q, f: fl } = i.dataset;
     i.value = (fl === 'url' ? (k === 'tg' ? d.tgBot : d.direct)?.[q] : fl === 'size' ? d.sizes?.[k]?.[q] : d.encode?.[k]?.[q]) || '';
   });
   $('#ed').showModal();
 }
-$('#add').onclick = () => openEd(null);
 $('#x').onclick = $('#cx').onclick = () => $('#ed').close();
 
 f.onsubmit = async e => {
@@ -244,7 +358,7 @@ f.onsubmit = async e => {
     rating: num('rating'), tmdb: num('tmdb'), seasons, eps,
     si: el('si').checked, en: el('en').checked,
     siUrl: el('siUrl').value.trim(), enUrl: el('enUrl').value.trim(),
-    rel: el('rel').value, by: el('by').value.trim() || 'nilantha',
+    rel: el('rel').value.trim(), extId: el('extId').value.trim(), by: el('by').value.trim() || 'nilantha',
     up: el('up').value || nowLocal(),
     tgBot: { 480: '', 720: '', 1080: '' }, direct: { 480: '', 720: '', 1080: '' },
     sizes: { tg: {}, dd: {} }, encode: { tg: {}, dd: {} }
@@ -255,27 +369,25 @@ f.onsubmit = async e => {
     else if (v) (fl === 'size' ? data.sizes : data.encode)[k][q] = v;
   });
   const id = editId || String(Date.now()); // numeric id: the site routes as #movie-<id>
+  data.updated = firebase.firestore.FieldValue.serverTimestamp();
   if (!editId) { data.dl = 0; data.created = firebase.firestore.FieldValue.serverTimestamp(); }
   $('#sv').disabled = true;
-  try { await db.collection('titles').doc(id).set(data, { merge: true }); $('#ed').close(); toast(editId ? 'Saved' : 'Title added'); }
+  try { await db.collection('titles').doc(id).set(data, { merge: true }); $('#ed').close(); log((editId ? 'Updated ' : 'Added ') + data.title); toast(editId ? 'Saved' : 'Title added'); }
   catch (err) { toast('Save failed: ' + err.message); }
   $('#sv').disabled = false;
 };
 
 /* ---------- Requests ---------- */
+const RS = ['pending', 'approved', 'rejected', 'completed'];
 function renderR() {
-  $('#nR').textContent = reqs.length ? `(${reqs.length})` : '';
-  $('#rb').innerHTML = reqs.length ? reqs.map(r => `<div class="rq"><div><b>${esc(r.name)}</b>
-    ${r.link ? `<small><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></small>` : ''}
-    <small>${r.t ? r.t.toDate().toLocaleString() : ''}</small></div>
-    <button data-add="${esc(r.id)}">Add title</button><button class="danger" data-r="${esc(r.id)}">Done</button></div>`).join('')
-    : '<div class="empty">No requests.</div>';
+  if (view !== 'rq') return;
+  const q = $('#rs').value.trim().toLowerCase(), f = $('#rf').value;
+  const l = reqs.filter(r => (!f || (r.status || 'pending') === f) && (!q || (r.name || '').toLowerCase().includes(q)));
+  $('#rb').innerHTML = l.length ? l.map(r => `<div class="rq"><div><b>${esc(r.name)}</b>${safe(r.link) ? `<small><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></small>` : ''}<small>${fd(r.t)}</small></div>
+    <select data-rs="${esc(r.id)}" style="width:auto">${RS.map(s => `<option ${s === (r.status || 'pending') ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    <button data-add="${esc(r.id)}">Add title</button><button class="danger" data-rd="${esc(r.id)}">Delete</button></div>`).join('') : '<div class="empty">No requests.</div>';
 }
-$('#rb').onclick = e => {
-  const d = e.target.closest('[data-r]'), a = e.target.closest('[data-add]');
-  if (d) db.collection('requests').doc(d.dataset.r).delete().catch(err => toast(err.message));
-  if (a) { const r = reqs.find(x => x.id === a.dataset.add); openEd(null); el('title').value = r.name; $('#tmq').value = r.name; tmSearch(); }
-};
+$('#rs').oninput = $('#rf').onchange = renderR;
 
 /* ---------- TMDB auto-fill ---------- */
 const TMDB_KEY = '1748897d06863adc43c5c434194ba088'; // TMDB v3 API key (read-only data)
@@ -297,19 +409,20 @@ $('#tmr').onclick = async e => {
   try {
     const tv = b.dataset.t === 'tv', d = await tmj(`/${b.dataset.t}/${b.dataset.i}`);
     const gs = new Set();
-    (d.genres || []).forEach(g => GENRES.includes(g.name) ? gs.add(g.name) : (GMAP[g.name] || []).forEach(x => gs.add(x)));
+    (d.genres || []).forEach(g => allG().includes(g.name) ? gs.add(g.name) : (GMAP[g.name] || []).forEach(x => gs.add(x)));
     const anime = gs.has('Animation') && d.original_language === 'ja';
     el('title').value = d.title || d.name || '';
     el('year').value = (d.release_date || d.first_air_date || '').slice(0, 4);
     el('type').value = anime ? 'anime' : !tv ? 'movie' : (d.origin_country || []).includes('KR') ? 'kdrama' : 'series';
     el('overview').value = d.overview || '';
     el('poster').value = d.poster_path || ''; el('back').value = d.backdrop_path || '';
-    el('tmdb').value = d.vote_average ? d.vote_average.toFixed(1) : '';
+    el('tmdb').value = d.vote_average ? d.vote_average.toFixed(1) : ''; el('extId').value = String(d.id);
     el('seasons').value = tv ? d.number_of_seasons || 1 : 0; el('eps').value = tv ? d.number_of_episodes || 0 : 0;
     $$('#gen input').forEach(c => c.checked = gs.has(c.value));
     $('#tmr').innerHTML = ''; toast('Filled from TMDB. Add IMDb rating and links.');
   } catch (err) { toast(err.message); }
 };
+go('dash');
 </script>
 </body>
 </html>

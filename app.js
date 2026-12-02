@@ -225,7 +225,7 @@ document.addEventListener('click', e => {
   const dl = t.closest('[data-dl]');
   if (dl) {
     const it = find(detailId(curKey)), u = it && (dl.dataset.dl === 'Sinhala' ? it.siUrl : it.enUrl);
-    if (u) { window.open(u, '_blank', 'noopener'); return; }
+    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); window.open(u, '_blank', 'noopener'); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
   }

@@ -6,19 +6,25 @@ service cloud.firestore {
         && request.auth.token.email in ['admin@moviemanialk.com'];
     }
 
-    // Website reads titles; only admins can change them
     match /titles/{id} {
       allow read: if true;
       allow write: if isAdmin();
+      // site visitors may only add +1 to the download counter
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dl'])
+        && request.resource.data.dl == resource.data.dl + 1;
     }
 
-    // Visitors can send a request; only admins can read/delete
+    match /genres/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /translators/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /activity/{id} { allow read, write: if isAdmin(); }
+
     match /requests/{id} {
       allow create: if request.resource.data.keys().hasOnly(['name', 'link', 't'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 150
-        && request.resource.data.link is string && request.resource.data.link.size() <= 300;
-      allow read, delete: if isAdmin();
+        && request.resource.data.link is string && request.resource.data.link.size() <= 300
+        && request.resource.data.link.matches('^(https?://.*)?$');
+      allow read, update, delete: if isAdmin();
     }
   }
 }
