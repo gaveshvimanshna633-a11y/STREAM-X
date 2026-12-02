@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email in ['YOUR_ADMIN_EMAIL@gmail.com'];
+        && request.auth.token.email in ['admin@moviemanialk.com'];
     }
 
     // Website reads titles; only admins can change them
