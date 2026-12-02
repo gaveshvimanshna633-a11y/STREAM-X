@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080808">
+<meta name="description" content="Sinhala subtitles for movies, TV series, K-Drama and anime.">
+<title>MovieManiaLK Sub – Sinhala Subtitles</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+
+<header class="site-header" id="top">
+  <div class="bar">
+    <a class="mmk-logo" href="#top" aria-label="MovieManiaLK Sub – home">
+      <span class="mmk-logo__inner">
+        <span class="mmk-word" data-text="MOVIEMANIALK">MOVIEMANIA<b>LK</b></span>
+        <span class="mmk-sub"><span class="mmk-sub__tag">SUB</span><span class="mmk-sub__line"></span></span>
+      </span>
+    </a>
+    <nav id="nav" aria-label="Main">
+      <a href="#top">Home</a>
+      <a href="#latest">Movies</a>
+      <a href="#series">TV Series</a>
+      <a href="#kdrama">K-Drama</a>
+      <a href="#request">Request Subtitles</a>
+    </nav>
+    <div class="tools">
+      <button id="searchBtn" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="hero" aria-label="Welcome">
+    <div class="collage" id="collage" aria-hidden="true"></div>
+    <div class="hero-body">
+      <a class="mmk-logo" href="#top" aria-label="MovieManiaLK Sub">
+        <span class="mmk-logo__inner">
+          <span class="mmk-word" data-text="MOVIEMANIALK">MOVIEMANIA<b>LK</b></span>
+          <span class="mmk-sub"><span class="mmk-sub__tag">SUB</span><span class="mmk-sub__line"></span></span>
+        </span>
+      </a>
+      <h1>Every Story Deserves to Be Understood.</h1>
+      <p>Discover and download Sinhala subtitles for your favorite movies and TV series.</p>
+      <a class="btn" href="#latest">EXPLORE SUBTITLES</a>
+      <div class="field hero-search" id="search" role="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="text" placeholder="Search movies or series..." aria-label="Search movies or series" autocomplete="off" enterkeyhint="search">
+        <button type="button" id="clearQ" hidden aria-label="Clear search">&times;</button>
+      </div>
+      <div class="nu" id="nu" aria-label="Newly added subtitles"></div>
+    </div>
+  </section>
+
+  <section class="wrap results" id="results" hidden aria-label="Search results">
+    <p class="res-count" id="resCount" aria-live="polite"></p>
+    <div id="resBody"></div>
+  </section>
+
+
+  <section class="wrap" id="latest">
+    <div class="sec-head2"><h2>Latest Movies</h2><a class="seeall" href="#all-movies">See all <span aria-hidden="true">&rarr;</span></a></div>
+    <div class="rail2" id="rMovies"></div>
+  </section>
+
+  <section class="wrap" id="series">
+    <div class="sec-head2"><h2>Latest TV Series</h2><a class="seeall" href="#all-series">See all <span aria-hidden="true">&rarr;</span></a></div>
+    <div class="rail2" id="rSeries"></div>
+  </section>
+
+  <section class="wrap" id="kdrama">
+    <div class="sec-head2"><h2>K-Drama</h2><a class="seeall" href="#all-kdrama">See all <span aria-hidden="true">&rarr;</span></a></div>
+    <div class="rail2" id="rKdrama"></div>
+  </section>
+
+  <section class="wrap" id="listing" aria-label="All titles">
+    <a class="ls-back" id="lsBack" href="#top"><span aria-hidden="true">&larr;</span> Back</a>
+    <div class="ls-head">
+      <h2 id="lsTitle"></h2>
+      <p id="lsCount" aria-live="polite"></p>
+    </div>
+    <div class="ls-sort" role="group" aria-label="Sort">
+      <button type="button" data-sort="new" aria-pressed="true">Newest</button>
+      <button type="button" data-sort="az" aria-pressed="false">A &ndash; Z</button>
+      <button type="button" data-sort="year" aria-pressed="false">Year</button>
+    </div>
+    <div class="ls-grid" id="lsGrid"></div>
+    <nav class="ls-pager" id="lsPager" aria-label="Pages"></nav>
+  </section>
+
+  <section class="wrap" id="detail" aria-label="Title details"></section>
+
+  <section class="wrap" id="profile" aria-label="Contributor profile"></section>
+
+  <section class="wrap" id="genres-sec">
+    <div class="sec-head"><h2>Browse by Genre</h2></div>
+    <div class="chips" id="genres"></div>
+  </section>
+
+  <section class="wrap" id="request">
+    <div class="sec-head"><h2>Request Subtitles</h2></div>
+    <form class="req" id="reqForm" novalidate>
+      <label>Movie or TV series name
+        <input id="rName" type="text" placeholder="e.g. Blade Runner 2049" required>
+      </label>
+      <label>IMDb or TMDB link <small>(optional)</small>
+        <input id="rLink" type="url" inputmode="url" placeholder="https://www.imdb.com/title/tt…">
+      </label>
+      <button class="btn" type="submit">Send Request</button>
+      <p class="msg" id="rMsg" role="status"></p>
+    </form>
+  </section>
+
+  <section class="wrap about" id="about">
+    <div class="sec-head"><h2>About MovieManiaLK Sub</h2></div>
+    <p>MovieManiaLK Sub is a subtitle library for Sinhala-speaking viewers: find a title, check which subtitle languages exist, and download the .srt that matches your release.</p>
+    <div class="links" id="community">
+      <a class="btn ghost" href="https://t.me/m_mania_lk" target="_blank" rel="noopener">Telegram Community</a>
+      <a class="btn ghost" href="https://www.facebook.com/profile.php?id=61578959931824" target="_blank" rel="noopener">Facebook Page</a>
+      <a class="btn ghost" href="#" data-demo>Contact</a>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <nav aria-label="Footer"><a href="#top">Home</a><a href="#latest">Latest</a><a href="#kdrama">K-Drama</a><a href="#series">TV Series</a><a href="#request">Request</a></nav>
+    <p>&copy; <span id="yr"></span> MovieManiaLK Sub. Sample data and images are for design preview only.</p>
+  </div>
+</footer>
+
+<div class="so" id="so" role="dialog" aria-modal="true" aria-label="Search" aria-hidden="true">
+  <div class="so-bar">
+    <div class="field">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="sq" type="text" placeholder="Search movies or series" aria-label="Search movies or series" autocomplete="off" enterkeyhint="search">
+      <button type="button" id="sqClear" hidden aria-label="Clear search">&times;</button>
+    </div>
+    <button type="button" class="so-x" id="soClose">Close</button>
+  </div>
+  <div class="so-body" id="soBody"></div>
+</div>
+<dialog id="dlg" aria-label="Subtitle details">
+  <div class="d-back" id="dBack"></div>
+  <button class="x" id="dClose" aria-label="Close">&times;</button>
+  <div class="d-body" id="dBody"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

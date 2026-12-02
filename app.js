@@ -1,0 +1,557 @@
+'use strict';
+
+/* ---------- Data (SAMPLE). Replace ITEMS with an API response of the same shape. ----------
+   type: movie | series | kdrama | anime   seasons: 0 for films   days: days since last update
+   Images use the TMDB image CDN; any that fail to load fall back to a title tile. */
+const IMG = 'https://image.tmdb.org/t/p/';
+const m = (id, title, year, type, poster, back, si, en, dl, rating, genre, days, seasons, eps, overview) =>
+  ({ id, title, year, type, poster, back, si, en, dl, rating, genre, days, seasons, eps, overview });
+
+const ITEMS = [
+  m(1, 'Dune: Part Two', 2024, 'movie', '/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg', '/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg', 1, 1, 48210, 8.5, ['Sci-Fi', 'Adventure'], 1, 0, 0, 'Paul Atreides joins the Fremen and sets out to avenge his family while trying to prevent a terrible future.'),
+  m(2, 'Oppenheimer', 2023, 'movie', '/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', '/fm6KqXpk3M2HVveHwCrBSSBaO0V.jpg', 1, 1, 52980, 8.3, ['Drama', 'History'], 2, 0, 0, 'The story of the physicist who led the wartime effort to build the first atomic bomb, and its cost.'),
+  m(3, 'Inception', 2010, 'movie', '/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg', '/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg', 1, 1, 61340, 8.8, ['Sci-Fi', 'Thriller'], 5, 0, 0, 'A skilled thief who steals secrets from dreams is offered a chance to plant an idea instead.'),
+  m(4, 'Interstellar', 2014, 'movie', '/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg', '/xJHokMbljvjADYdit5fK5VQsXEG.jpg', 1, 1, 57120, 8.7, ['Sci-Fi', 'Drama'], 9, 0, 0, 'A team of explorers travels through a wormhole in search of a new home for humanity.'),
+  m(5, 'The Dark Knight', 2008, 'movie', '/qJ2tW6WMUDux911r6m7haRef0WH.jpg', '', 1, 1, 70450, 9.0, ['Action', 'Crime'], 12, 0, 0, 'Batman faces the Joker, a criminal mastermind who pushes Gotham to its breaking point.'),
+  m(6, 'Parasite', 2019, 'movie', '/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg', '', 1, 1, 39870, 8.5, ['Thriller', 'Drama'], 20, 0, 0, 'A poor family schemes its way into the lives of a wealthy household, with unexpected consequences.'),
+  m(7, 'Joker', 2019, 'movie', '/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg', '', 0, 1, 33400, 8.4, ['Crime', 'Drama'], 3, 0, 0, 'A struggling comedian in Gotham drifts toward violence and becomes a symbol of chaos.'),
+  m(8, 'Avatar: The Way of Water', 2022, 'movie', '/t6HIqrRAclMCA60NsSmeqe9RmNV.jpg', '', 1, 1, 29650, 7.6, ['Sci-Fi', 'Adventure'], 30, 0, 0, 'Jake Sully and his family flee to the reef clans of Pandora as an old threat returns.'),
+  m(9, 'Breaking Bad', 2008, 'series', '/ggFHVNu6YYI5L9pCfOacjizRGt.jpg', '', 1, 1, 88200, 9.5, ['Crime', 'Drama'], 0, 5, 62, 'A chemistry teacher diagnosed with cancer turns to making drugs to secure his family\u2019s future.'),
+  m(10, 'Stranger Things', 2016, 'series', '/49WJfeN0moxb9IPfGn8AIqMGskD.jpg', '', 1, 1, 64300, 8.7, ['Sci-Fi', 'Horror'], 4, 4, 34, 'In a small town, a missing boy and a girl with strange powers draw friends into a hidden world.'),
+  m(11, 'Squid Game', 2021, 'kdrama', '/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg', '', 1, 1, 71500, 8.0, ['Thriller', 'Drama'], 1, 2, 16, 'Hundreds of players in deep debt risk their lives in children\u2019s games for a huge cash prize.'),
+  m(12, 'Crash Landing on You', 2019, 'kdrama', '', '', 1, 1, 43800, 8.7, ['Romance', 'Drama'], 6, 1, 16, 'A South Korean heiress paraglides into North Korea and is hidden by an army officer.'),
+  m(13, 'Goblin', 2016, 'kdrama', '', '', 1, 0, 37900, 8.8, ['Fantasy', 'Romance'], 14, 1, 16, 'An immortal goblin searches for the one person who can end his long life.'),
+  m(14, 'Spirited Away', 2001, 'anime', '/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg', '', 1, 1, 41200, 8.6, ['Fantasy', 'Adventure'], 8, 0, 0, 'A girl wanders into a world of spirits and must work in a bathhouse to free her parents.'),
+  m(15, 'Attack on Titan', 2013, 'anime', '', '', 1, 1, 59100, 9.1, ['Action', 'Fantasy'], 2, 4, 87, 'Humanity lives behind giant walls to survive man-eating Titans, until the walls are breached.'),
+  m(16, 'Demon Slayer', 2019, 'anime', '/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg', '', 0, 1, 46700, 8.6, ['Action', 'Fantasy'], 7, 4, 55, 'After his family is attacked by demons, a young man trains to become a slayer and cure his sister.'),
+  Object.assign(m(17, 'Clayface', 2026, 'movie', '', '', 1, 0, 1850, 6.6, ['Horror', 'Thriller'], 0, 0, 0, 'මුහුණ අහිමි වුණු නළුවෙක්, ශරීරය මැටි බවට හරවන්න පුළුවන් හැකියාවක් ලබාගන්නවා.'), { tagline: 'මුහුණ දියවෙන Horror Thriller එක!' })
+];
+
+// SAMPLE ONLY: give each item a real `tmdb` score (TMDB vote_average); `rating` is shown as the IMDb score.
+ITEMS.forEach(x => { x.tmdb = x.tmdb ?? Math.round((x.rating - 0.3) * 10) / 10; });
+
+/* ---------- Helpers ---------- */
+const $ = s => document.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const PAGE = 10;
+const isTV = x => x.seasons > 0;
+const kind = x => (isTV(x) ? 'TV Series' : 'Movie');
+const fmt = n => n.toLocaleString('en-US');
+const ago = d => (d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago');
+// Full SEO-style title: Title Year Sinhala Subtitles | optional Sinhala tagline [සිංහල උපසිරසි]
+const fullTitle = x => `${x.title} ${x.year} Sinhala Subtitles${x.tagline ? ' | ' + x.tagline : ''} [සිංහල උපසිරසි]`;
+const find = id => ITEMS.find(i => i.id == id);
+const poster = (x, w = 'w342') =>
+  `<div class="poster"><span class="ph">${x.title}</span>${x.poster ? `<img src="${IMG}${w}${x.poster}" alt="${x.title} poster" loading="lazy" width="342" height="513">` : ''}</div>`;
+const badges = x =>
+  `<span class="b ${isTV(x) ? 'tv' : ''}">${kind(x)}</span>${x.si ? '<span class="b si" title="Sinhala subtitles">SI Sub</span>' : ''}${x.en ? '<span class="b en" title="English subtitles">EN Sub</span>' : ''}`;
+
+// Broken images fall back to the title tile underneath
+document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
+
+const st = { genre: '' };
+
+/* ---------- Renderers ---------- */
+const added = d => (d < 1 ? 'Added today' : d === 1 ? 'Added yesterday' : `Added ${d} days ago`);
+const lang = (ok, n) => `<span class="b ${n === 'Sinhala' ? 'si' : 'en'}${ok ? '' : ' off'}" title="${n} subtitles ${ok ? 'available' : 'not available'}">${n} Sub</span>`;
+// Horizontal subtitle card: poster left, details right
+const card = x => `<article class="hcard" data-open="${x.id}">
+<button class="hc-poster" data-open="${x.id}" aria-label="Open ${x.title}">${poster(x)}<span class="hc-kind">${kind(x).toUpperCase()}</span></button>
+<div class="hc-info"><div class="hc-top"><span class="hc-new">${added(x.days)}</span><span class="hc-year">${x.year}</span></div>
+<h3>${x.title}</h3><p class="hc-desc">${x.overview}</p>
+<div class="hc-foot"><div class="bs">${lang(x.si, 'Sinhala')}${lang(x.en, 'English')}</div><button class="hc-act" data-open="${x.id}">VIEW DETAILS <span aria-hidden="true">&rarr;</span></button></div></div></article>`;
+
+const TYPE_LABEL = { movie: 'Movie', series: 'TV Series', kdrama: 'K-Drama', anime: 'Anime' };
+// Rounded landscape card for the home rails
+const rcard = x => {
+  const src = x.back ? `${IMG}w780${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
+  return `<article class="rc"><button class="rc-img" data-open="${x.id}" aria-label="Open ${x.title}"><span class="ph">${x.title}</span>${src ? `<img src="${src}" alt="${x.title}" loading="lazy">` : ''}</button>
+<h3>${fullTitle(x)}</h3><p class="rc-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><p class="rc-desc">${x.overview}</p></article>`;
+};
+
+function renderRails() {
+  const by = t => [...ITEMS].filter(x => x.type === t).sort((a, b) => a.days - b.days);
+  $('#rMovies').innerHTML = by('movie').map(rcard).join('');
+  $('#rSeries').innerHTML = by('series').map(rcard).join('');
+  $('#rKdrama').innerHTML = by('kdrama').map(rcard).join('');
+}
+
+function renderStatic() {
+  renderGenres();
+}
+
+function renderNew() {
+  const l = [...ITEMS].filter(x => x.days <= 7).sort((a, b) => a.days - b.days).slice(0, 8);
+  const chip = (x, dup) => `<button class="nu-chip" data-open="${x.id}" ${dup ? 'aria-hidden="true" tabindex="-1"' : `aria-label="Open ${x.title}"`}><span class="nu-th">${poster(x, 'w154')}</span><span class="nu-tx"><span class="nu-new">NEW</span><strong>${x.title}</strong><small>${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</small></span></button>`;
+  const el = $('#nu');
+  // second copy makes the loop seamless
+  el.innerHTML = l.map(x => chip(x, false)).join('') + l.map(x => chip(x, true)).join('');
+  autoScrollNew(el, l.length);
+}
+
+let nuRaf = 0;
+function autoScrollNew(el, n) {
+  cancelAnimationFrame(nuRaf);
+  if (!n || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const SPEED = 35; // px per second
+  let pos = 0, last = 0, paused = false, resume = 0;
+  const loopW = () => el.children[n].offsetLeft - el.children[0].offsetLeft;
+  const pause = () => { paused = true; clearTimeout(resume); };
+  const play = (delay = 0) => { clearTimeout(resume); resume = setTimeout(() => { pos = el.scrollLeft; paused = false; }, delay); };
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pause(); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') play(); });
+  el.addEventListener('touchstart', pause, { passive: true });
+  el.addEventListener('touchend', () => play(2500), { passive: true });
+  el.addEventListener('focusin', pause);
+  el.addEventListener('focusout', () => play(500));
+  el.addEventListener('wheel', () => { pause(); play(2500); }, { passive: true });
+  const tick = t => {
+    const dt = last ? Math.min(t - last, 64) : 0; last = t;
+    if (!paused && !document.hidden) {
+      const w = loopW();
+      if (w > 0) {
+        pos += SPEED * dt / 1000;
+        if (pos >= w) pos -= w;
+        el.scrollLeft = pos;
+      }
+    }
+    nuRaf = requestAnimationFrame(tick);
+  };
+  nuRaf = requestAnimationFrame(tick);
+}
+
+function typeHero() {
+  const h = $('.hero h1'), p = $('.hero p');
+  if (!h || !p || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const jobs = [[h, 55], [p, 26]].map(([el, ms]) => ({ el, ms, chars: Array.from(el.textContent.trim()), txt: el.textContent.trim() }));
+  jobs.forEach(j => {
+    j.el.style.minHeight = j.el.offsetHeight + 'px'; // no layout jump while typing
+    j.el.innerHTML = `<span class="tw-sr">${j.txt}</span><span class="tw" aria-hidden="true"></span>`;
+    j.out = j.el.querySelector('.tw');
+  });
+  const caret = document.createElement('span');
+  caret.className = 'tw-caret'; caret.setAttribute('aria-hidden', 'true');
+  let i = 0, k = 0;
+  const step = () => {
+    const j = jobs[i];
+    if (k === 0) j.out.after(caret);
+    if (k < j.chars.length) { j.out.textContent += j.chars[k++]; return setTimeout(step, j.ms); }
+    i++; k = 0;
+    if (i < jobs.length) return setTimeout(step, 350);
+    setTimeout(() => caret.remove(), 4000);
+  };
+  setTimeout(step, 400);
+}
+
+function renderGenres() {
+  const g = [...new Set(ITEMS.flatMap(x => x.genre))].sort();
+  $('#genres').innerHTML = g.map(n => `<button data-g="${n}" aria-pressed="${st.genre === n}">${n}</button>`).join('');
+}
+
+/* ---------- Hero collage (decorative, blurred in CSS) ---------- */
+function collage() {
+  const urls = ITEMS.filter(x => x.poster).map(x => IMG + 'w185' + x.poster);
+  // keep only posters that actually load, so the collage never has empty tiles
+  Promise.all(urls.map(u => new Promise(r => { const i = new Image(); i.onload = () => r(u); i.onerror = () => r(null); i.src = u; })))
+    .then(list => {
+      const ok = list.filter(Boolean);
+      if (!ok.length) return;
+      const el = $('#collage');
+      el.innerHTML = Array.from({ length: 72 }, (_, i) => `<i style="background-image:url(${ok[(i * 5 + Math.floor(i / ok.length)) % ok.length]})"></i>`).join('');
+      el.classList.add('on');
+    });
+}
+
+/* ---------- Details dialog ---------- */
+const dlg = $('#dlg');
+function toast(t) {
+  const el = $('#toast');
+  el.textContent = t; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3200);
+}
+function openDetail(id) {
+  const x = find(id); if (!x) return;
+  const tv = isTV(x), per = tv ? Math.max(1, Math.round(x.eps / x.seasons)) : 0;
+  const opts = n => Array.from({ length: n }, (_, i) => `<option>${i + 1}</option>`).join('');
+  const rows = [['Sinhala', x.si], ['English', x.en]].map(([l, ok]) =>
+    `<tr><td>${l}</td><td>.srt</td><td>v1.0</td><td>${ok ? `<button class="btn" data-dl="${l}">Download</button>` : '<span class="na">Not available</span>'}</td></tr>`).join('');
+  $('#dBack').style.backgroundImage = x.back ? `url(${IMG}w780${x.back})` : '';
+  $('#dBody').innerHTML = `<div>${poster(x)}</div>
+<div class="d-info"><h2>${x.title}</h2><p class="meta">${x.year} &middot; ${kind(x)} &middot; IMDb ${x.rating.toFixed(1)}</p><p class="meta">${x.genre.join(', ')}</p><p>${x.overview}</p>
+${tv ? `<div class="sel"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}</div>
+<table class="subs"><thead><tr><th>Language</th><th>Format</th><th>Version</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  dlg.showModal();
+}
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target;
+  const open = t.closest('[data-open]');
+  if (open) { closeSearch(); location.hash = 'movie-' + open.dataset.open; return; }
+  const cl = t.closest('[data-clear]');
+  if (cl) return $(cl.closest('#so') ? '#sqClear' : '#clearQ').click();
+  const fill = t.closest('[data-fill]');
+  if (fill) { sq.value = fill.dataset.fill; return paintOverlay(); }
+  if (t.closest('[data-goreq]')) closeSearch();
+  const bk = t.closest('[data-back]');
+  if (bk) { e.preventDefault(); return navs > 1 ? history.back() : (location.hash = 'top'); }
+  const tab = t.closest('[data-tab]');
+  if (tab) {
+    const box = tab.closest('#dtHow');
+    $$('[data-tab]', box).forEach(b => b.setAttribute('aria-selected', b === tab));
+    $$('[data-panel]', box).forEach(p => (p.hidden = p.dataset.panel !== tab.dataset.tab));
+    return;
+  }
+  const more = t.closest('[data-more]');
+  if (more) {
+    const p = $('#dtSyn'), open2 = p.classList.toggle('clamp');
+    more.textContent = open2 ? 'තව කියවන්න' : 'අඩු කරන්න';
+    return;
+  }
+  const srt = t.closest('[data-sort]');
+  if (srt) { listSort = srt.dataset.sort; listPage = 1; return renderList(); }
+  const pg = t.closest('[data-page]');
+  if (pg && !pg.disabled) { listPage = +pg.dataset.page; renderList(); return window.scrollTo(0, 0); }
+  const g = t.closest('[data-g]');
+  if (g) {
+    st.genre = st.genre === g.dataset.g ? '' : g.dataset.g;
+    q.value = st.genre; paintInline(); renderGenres();
+    return (st.genre ? $('#results') : $('#hero')).scrollIntoView();
+  }
+  const dl = t.closest('[data-dl]');
+  if (dl) {
+    const s = $('#sSel');
+    return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
+  }
+  if (t.closest('[data-demo]')) { e.preventDefault(); return toast('Link not set up yet. Add your community URLs in index.html.'); }
+  if (t.closest('#dClose') || t === dlg) dlg.close();
+});
+
+
+/* ---------- Search: inline bar below the hero + full-width overlay from the header icon ---------- */
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function search(term) {
+  const t = term.trim().toLowerCase();
+  if (!t) return null;
+  const starts = x => x.title.toLowerCase().startsWith(t);
+  return ITEMS.filter(x => x.title.toLowerCase().includes(t) || String(x.year) === t || x.genre.some(g => g.toLowerCase().startsWith(t)))
+    .sort((a, b) => starts(b) - starts(a));
+}
+const count = (n, term) => `${n} result${n > 1 ? 's' : ''} for \u201C${esc(term.trim())}\u201D`;
+const noResults = term => `<div class="empty"><strong>No results for \u201C${esc(term.trim())}\u201D</strong><p>Check the spelling, or try a shorter title, a year or a genre.</p><div class="links"><button type="button" class="btn ghost" data-clear>Clear search</button><a class="btn" href="#request" data-goreq>Request it</a></div></div>`;
+
+// Inline bar
+const q = $('#q');
+function paintInline() {
+  const term = q.value, r = search(term);
+  $('#clearQ').hidden = !term;
+  $('#results').hidden = !r;
+  if (!r) return;
+  $('#resCount').innerHTML = r.length ? count(r.length, term) : '';
+  $('#resBody').innerHTML = r.length ? `<div class="hgrid">${r.map(card).join('')}</div>` : noResults(term);
+}
+q.addEventListener('input', paintInline);
+$('#clearQ').onclick = () => { q.value = ''; paintInline(); q.focus(); };
+
+// Overlay
+const so = $('#so'), sq = $('#sq');
+const row = x => `<button class="row" data-open="${x.id}">${poster(x, 'w154')}<span class="rt"><strong>${x.title}</strong><small>${x.year}</small><span class="bs">${badges(x)}</span></span></button>`;
+function paintOverlay() {
+  const term = sq.value, r = search(term);
+  $('#sqClear').hidden = !term;
+  $('#soBody').innerHTML = !r
+    ? `<p class="res-count">Popular searches</p><div class="chips">${[...ITEMS].sort((a, b) => b.dl - a.dl).slice(0, 5).map(x => `<button type="button" data-fill="${x.title}">${x.title}</button>`).join('')}</div>`
+    : r.length ? `<p class="res-count">${count(r.length, term)}</p>${r.map(row).join('')}` : noResults(term);
+}
+function openSearch() {
+  so.classList.add('open'); so.setAttribute('aria-hidden', 'false'); document.body.classList.add('so-open');
+  paintOverlay(); sq.focus({ preventScroll: true });
+}
+function closeSearch() {
+  if (!so.classList.contains('open')) return;
+  so.classList.remove('open'); so.setAttribute('aria-hidden', 'true'); document.body.classList.remove('so-open'); sq.blur();
+}
+sq.addEventListener('input', paintOverlay);
+$('#sqClear').onclick = () => { sq.value = ''; paintOverlay(); sq.focus(); };
+$('#soClose').onclick = closeSearch;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSearch(); });
+
+// Mobile menu + nav
+const mb = $('#menuBtn');
+const closeMenu = () => { document.body.classList.remove('menu-open'); mb.setAttribute('aria-expanded', 'false'); };
+mb.onclick = () => mb.setAttribute('aria-expanded', document.body.classList.toggle('menu-open'));
+$$('#nav a').forEach(a => a.addEventListener('click', closeMenu));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+$('#searchBtn').onclick = () => { closeMenu(); openSearch(); };
+
+// Request form (frontend-only demo)
+$('#reqForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#rName'), link = $('#rLink'), out = $('#rMsg');
+  const n = name.value.trim(), l = link.value.trim();
+  let err = '';
+  if (n.length < 2) err = 'Enter the movie or series name (at least 2 characters).';
+  else if (l && !/^https?:\/\/(www\.)?(imdb\.com\/title\/tt\d+|themoviedb\.org\/(movie|tv)\/\d+)/i.test(l)) err = 'The link must be an IMDb title page or a TMDB movie/TV page.';
+  name.setAttribute('aria-invalid', n.length < 2);
+  link.setAttribute('aria-invalid', !!err && n.length >= 2);
+  out.className = 'msg ' + (err ? 'err' : 'ok');
+  out.textContent = err || `Demo mode: \u201C${n}\u201D passed validation but was not sent anywhere. Connect a backend to store requests.`;
+  if (!err) e.target.reset();
+});
+
+/* ---------- Init ---------- */
+$('#yr').textContent = new Date().getFullYear();
+renderRails(); renderNew(); renderStatic(); typeHero(); collage();
+
+
+/* ---------- "See all" list view (hash routed) ---------- */
+const LISTS = {
+  'all-movies': ['Latest Movies', 'movie', '#latest'],
+  'all-series': ['Latest TV Series', 'series', '#series'],
+  'all-kdrama': ['K-Drama', 'kdrama', '#kdrama'],
+};
+const PER_PAGE = 14;
+let listKey = '', listSort = 'new', listPage = 1;
+
+// Horizontal list row: poster + time pill + title + description
+const lrow = x => `<article class="lr" data-open="${x.id}">
+<div class="lr-img">${poster(x, 'w342')}</div>
+<div class="lr-tx"><h3><button class="lr-t" data-open="${x.id}">${fullTitle(x)}</button></h3>
+<p>${x.overview}</p></div></article>`;
+
+function pageNums(cur, total) {
+  const s = new Set([1, total, cur - 1, cur, cur + 1]);
+  if (cur <= 3) [2, 3, 4].forEach(n => s.add(n));
+  if (cur >= total - 2) [total - 1, total - 2, total - 3].forEach(n => s.add(n));
+  const a = [...s].filter(n => n >= 1 && n <= total).sort((x, y) => x - y), out = [];
+  a.forEach((n, i) => { if (i && n - a[i - 1] > 1) out.push('…'); out.push(n); });
+  return out;
+}
+
+function renderPager(pages) {
+  const el = $('#lsPager');
+  if (pages <= 1) { el.innerHTML = ''; return; }
+  el.innerHTML =
+    `<button data-page="${listPage - 1}" aria-label="Previous page" ${listPage === 1 ? 'disabled' : ''}>&lsaquo;</button>` +
+    pageNums(listPage, pages).map(n => n === '…' ? '<span class="gap" aria-hidden="true">…</span>'
+      : `<button data-page="${n}" ${n === listPage ? 'aria-current="page"' : ''} aria-label="Page ${n}">${n}</button>`).join('') +
+    `<button data-page="${listPage + 1}" aria-label="Next page" ${listPage === pages ? 'disabled' : ''}>&rsaquo;</button>`;
+}
+
+function renderList() {
+  const [title, type, back] = LISTS[listKey];
+  const l = ITEMS.filter(x => x.type === type);
+  l.sort(listSort === 'az' ? (a, b) => a.title.localeCompare(b.title)
+    : listSort === 'year' ? (a, b) => b.year - a.year || a.days - b.days
+    : (a, b) => a.days - b.days);
+  $('#lsTitle').textContent = title;
+  $('#lsCount').textContent = l.length + (l.length === 1 ? ' title' : ' titles');
+  $('#lsBack').setAttribute('href', back);
+  const pages = Math.max(1, Math.ceil(l.length / PER_PAGE));
+  listPage = Math.min(Math.max(listPage, 1), pages);
+  $('#lsGrid').innerHTML = l.slice((listPage - 1) * PER_PAGE, listPage * PER_PAGE).map(lrow).join('');
+  renderPager(pages);
+  $$('.ls-sort button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === listSort));
+}
+
+/* ---------- Title details page (#movie-<id>) ---------- */
+const HOW = [
+  ['phone', 'Phone (MX Player)', ['Subtitle file එක (.srt) download කරගන්න.', 'MX Player එකෙන් movie එක play කරලා, උඩ දකුණු කෙළවරේ ⋮ → Subtitle → Open තෝරන්න.', 'Download කරපු .srt file එක තෝරන්න. Subtitle එක ඉබේම පේනවා.']],
+  ['pc', 'PC (VLC)', ['Subtitle file එක (.srt) download කරගන්න.', 'VLC එකෙන් movie එක play කරන්න.', 'Subtitle මෙනුවෙන් Add Subtitle File… තෝරලා .srt file එක දෙන්න (නැත්නම් VLC window එකට drag කරන්න).']],
+  ['tv', 'Smart TV', ['Subtitle file එක (.srt) download කරගන්න.', 'Subtitle file එකේ නම movie file එකේ නමටම වෙනස් කරන්න (උදා: Movie.mkv → Movie.srt).', 'දෙකම USB drive එකේ එකම folder එකේ දාලා TV එකෙන් play කරලා Subtitle On කරන්න.']],
+];
+
+// Subtitle contributors. Give an item `by: 'id'` to credit someone else; the default is nilantha.
+// photo: URL of a circular profile image; leave '' to show the default person icon.
+const CONTRIBUTORS = {
+  nilantha: { id: 'nilantha', name: 'Nilantha Kuruwita', joined: 'August 12, 2026', role: 'Sinhala Subtitle Contributor', brand: 'MovieManiaLK Sub', photo: '' }
+};
+const contribOf = x => CONTRIBUTORS[x.by] || CONTRIBUTORS.nilantha;
+const PERSON = '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-3.8 3.8-5.6 7.5-5.6s6.7 1.8 7.5 5.6"/></svg>';
+const TRANSLATE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>';
+const BADGE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>';
+const ctAvatar = c => `<div class="ct-av">${PERSON}${c.photo ? `<img src="${c.photo}" alt="${c.name}" width="140" height="140" loading="lazy">` : ''}</div>`;
+const ctBody = (c, link) => `<h3 class="ct-name">${link ? `<a href="#profile-${c.id}">${c.name}</a>` : c.name}</h3>
+<span class="ct-badge">${BADGE}Contributor</span>
+<p class="ct-join">Joined ${c.joined}</p>
+<hr class="ct-line">
+<p class="ct-role">${TRANSLATE}<span>${c.role}</span></p>
+<span class="ct-brand">${c.brand}</span>`;
+const contribCard = x => {
+  const c = contribOf(x);
+  return `<section class="ct" aria-label="Subtitle contributor"><p class="ct-top">උපසිරැසි ගැන්වීම</p>${ctAvatar(c)}${ctBody(c, true)}</section>`;
+};
+
+/* ---------- Contributor profile page (#profile-<id>) ---------- */
+const profileId = k => { const m = /^profile-([a-z0-9-]+)$/.exec(k); return m && CONTRIBUTORS[m[1]] ? m[1] : ''; };
+function renderProfile(c) {
+  // the subtitle count is worked out from the items credited to this contributor, so it grows as you add titles
+  const l = ITEMS.filter(i => i.si && contribOf(i).id === c.id).sort((a, b) => a.days - b.days);
+  document.title = `${c.name} – ${c.role} | MovieManiaLK Sub`;
+  $('#profile').innerHTML = `<div class="dt-top"><a class="dt-back" href="#top" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
+<div class="dt-in"><section class="ct pf-card" aria-label="${c.name}">${ctAvatar(c)}${ctBody(c, false)}
+<div class="pf-stats"><div class="pf-stat"><strong>${l.length}</strong><span>Subtitles</span></div></div></section>
+<h2 class="dt-h">Subtitles by ${c.name}</h2>
+<div class="ls-grid">${l.map(lrow).join('')}</div></div>`;
+}
+
+/* ---------- Join links + comments (details page) ---------- */
+// Put your real WhatsApp / Facebook URLs here. Empty = shows the "link not set up" toast.
+const SOCIAL = {
+  whatsapp: 'https://whatsapp.com/channel/0029Vb6dIi242DccwGQfTr2R',
+  telegram: 'https://t.me/m_mania_lk',
+  facebook: 'https://www.facebook.com/profile.php?id=61578959931824'
+};
+const ICON_WA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z"/><path fill="currentColor" stroke="none" d="M9 8.5c.2 2.6 3.9 6.3 6.5 6.5l1.3-1.3-2-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-2L9 8.5z"/></svg>';
+const ICON_TG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.4 4.2 2.8 11.4c-.8.3-.8 1.4 0 1.7l4.7 1.6 1.8 5.6c.2.6.9.8 1.4.4l2.6-2.4 4.7 3.5c.6.4 1.4.1 1.6-.6l3-15.6c.2-.8-.6-1.5-1.2-1.4z"/><path d="M9.2 14.4 17.5 8" stroke="#229ed9" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>';
+const ICON_FB = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5H16l.5-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v1.4H8.2v3h2.5V21h2.8z"/></svg>';
+const joinCard = () => {
+  const a = (k, cls, icon, label) => { const u = SOCIAL[k]; return `<a class="jn-btn ${cls}" href="${u || '#'}" ${u ? 'target="_blank" rel="noopener"' : 'data-demo'}>${icon}${label}</a>`; };
+  return `<section class="jn" aria-label="Join us"><p>අලුත්ම උපසිරැසි, අප්ඩේට්ස් ලබා ගැනීමට WhatsApp, Telegram හා Facebook වෙත අප හා එක්වන්න</p><div class="jn-btns">${a('whatsapp', 'wa', ICON_WA, 'WhatsApp')}${a('facebook', 'fb', ICON_FB, 'Facebook')}${a('telegram', 'tg', ICON_TG, 'Telegram')}</div></section>`;
+};
+
+// Comments are saved in this browser only (localStorage). Swap cmLoad/cmSave for an API later.
+const cmMem = {};
+const cmLoad = id => { try { const v = JSON.parse(localStorage.getItem('mmk-comments-' + id) || '[]'); return Array.isArray(v) ? v : []; } catch { return cmMem[id] || []; } };
+const cmSave = (id, l) => { cmMem[id] = l; try { localStorage.setItem('mmk-comments-' + id, JSON.stringify(l)); } catch { /* storage blocked */ } };
+// every commenter gets their own avatar colour + initial, derived from the name
+const cmHue = s => { let h = 0; for (const c of s.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; };
+const cmAgo = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
+const cmItem = c => `<li class="cm-i"><span class="cm-av" style="background:hsl(${cmHue(c.n)} 55% 38%)" aria-hidden="true">${esc(Array.from(c.n)[0].toUpperCase())}</span><div class="cm-b"><div class="cm-h"><strong>${esc(c.n)}</strong><small>${cmAgo(c.t)}</small></div><p>${esc(c.m)}</p></div></li>`;
+const cmList = l => l.length ? [...l].reverse().map(cmItem).join('') : '<li class="cm-empty">තාම comments නැහැ. පළවෙනි comment එක ඔයාගෙන්ම වෙන්න!</li>';
+const commentsBox = x => {
+  const l = cmLoad(x.id);
+  return `<section class="cm" id="cm" data-id="${x.id}" aria-label="Comments"><h2 class="dt-h" id="cmH">Comments (${l.length})</h2>
+<form class="cm-form" id="cmForm" novalidate><label>Your name<input id="cmName" type="text" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+<label>Comment<textarea id="cmText" maxlength="500" rows="3" placeholder="Write a comment..."></textarea></label>
+<button class="btn" type="submit">Post Comment</button><p class="msg" id="cmMsg" role="status"></p></form>
+<ul class="cm-list" id="cmList">${cmList(l)}</ul></section>`;
+};
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'cmForm') return;
+  e.preventDefault();
+  const id = e.target.closest('#cm').dataset.id, out = $('#cmMsg');
+  const n = $('#cmName').value.trim(), m = $('#cmText').value.trim();
+  const err = n.length < 2 ? 'Enter your name (at least 2 characters).' : m.length < 2 ? 'Write a comment first.' : '';
+  out.className = 'msg ' + (err ? 'err' : 'ok'); out.textContent = err;
+  if (err) return;
+  const l = cmLoad(id); l.push({ n, m, t: Date.now() }); cmSave(id, l);
+  $('#cmList').innerHTML = cmList(l); $('#cmH').textContent = `Comments (${l.length})`; e.target.reset();
+});
+
+// Upload date chip. Set `up: '2026-12-02T20:30'` on an item for an exact date + time; otherwise the date is worked out from `days`.
+const upChip = x => {
+  const d = x.up ? new Date(x.up) : new Date(Date.now() - x.days * 864e5);
+  const ds = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const label = x.up ? `${ds} &middot; ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ds;
+  return `<span class="rt-b up" title="Upload date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${label}</span>`;
+};
+
+// Auto-scrolling "You May Also Like" rail (same idea as the NEW chips; the list is rendered twice for a seamless loop)
+let simRaf = 0;
+function autoScrollRail(el, n) {
+  cancelAnimationFrame(simRaf);
+  if (!el || !n || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const SPEED = 30; // px per second
+  let pos = 0, last = 0, paused = false, resume = 0;
+  const loopW = () => el.children[n].offsetLeft - el.children[0].offsetLeft;
+  const pause = () => { paused = true; clearTimeout(resume); };
+  const play = (delay = 0) => { clearTimeout(resume); resume = setTimeout(() => { pos = el.scrollLeft; paused = false; }, delay); };
+  el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pause(); });
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') play(); });
+  el.addEventListener('touchstart', pause, { passive: true });
+  el.addEventListener('touchend', () => play(2500), { passive: true });
+  el.addEventListener('focusin', pause);
+  el.addEventListener('focusout', () => play(500));
+  el.addEventListener('wheel', () => { pause(); play(2500); }, { passive: true });
+  const tick = t => {
+    const dt = last ? Math.min(t - last, 64) : 0; last = t;
+    if (!paused && !document.hidden) {
+      const w = loopW();
+      if (w > 0) {
+        pos += SPEED * dt / 1000;
+        if (pos >= w) pos -= w;
+        el.scrollLeft = pos;
+      }
+    }
+    simRaf = requestAnimationFrame(tick);
+  };
+  simRaf = requestAnimationFrame(tick);
+}
+const simDup = x => rcard(x).replace('<article class="rc"', '<article class="rc" aria-hidden="true"').replace('<button', '<button tabindex="-1"');
+
+function renderDetail(x) {
+  const tv = isTV(x), per = tv ? Math.max(1, Math.round(x.eps / x.seasons)) : 0;
+  const opts = n => Array.from({ length: n }, (_, i) => `<option>${i + 1}</option>`).join('');
+  document.title = `${fullTitle(x)} | MovieManiaLK`;
+  const bgUrl = x.back ? `${IMG}w1280${x.back}` : '';
+  const sim = ITEMS.filter(i => i.id !== x.id)
+    .map(i => ({ i, s: (i.type === x.type ? 2 : 0) + i.genre.filter(g => x.genre.includes(g)).length }))
+    .sort((p, q) => q.s - p.s || p.i.days - q.i.days).slice(0, 8).map(o => o.i);
+  const long = x.overview.length > 150;
+  // Release-match notice. Default is WEB; set `rel: 'BluRay'` on an item to change it, or `rel: ''` to hide it.
+  const rel = x.rel === undefined ? 'WEB' : x.rel;
+  const relBox = x.si && rel ? `<div class="rl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg><span>මෙම උපසිරැසිය <b>${rel} පිටපත් සඳහා ගැළපේ</b></span></div>` : '';
+  const dl = x.si
+    ? `${tv ? `<div class="sel"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}
+<button class="btn dt-dl" data-dl="Sinhala"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>Download Sinhala Subtitle</button>`
+    : `<p class="dt-none">මේකට Sinhala subtitle එකක් තාම නැහැ.</p><a class="btn dt-dl" href="#request" data-goreq>Subtitle එකක් Request කරන්න</a>`;
+  $('#detail').innerHTML = `<div class="dt-top"><a class="dt-back" href="#top" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
+<div class="dt-hero"><div class="dt-bg" style="${bgUrl ? `background-image:url(${bgUrl})` : ''}"></div><div class="dt-shade"></div></div>
+<div class="dt-in">
+<div class="dt-head">
+<div class="dt-title"><h1>${fullTitle(x)}</h1><div class="dt-rate"><span class="rt-b imdb" title="IMDb rating"><b>IMDb</b>${x.rating.toFixed(1)}<small>/10</small></span>${x.tmdb ? `<span class="rt-b tmdb" title="TMDB rating"><b>TMDB</b>${x.tmdb.toFixed(1)}<small>/10</small></span>` : ''}${upChip(x)}</div>
+<p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p>
+<div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
+<h2 class="dt-h">Plot (කතාව)</h2>
+<p class="dt-syn${long ? ' clamp' : ''}" id="dtSyn">${x.overview}</p>${long ? '<button class="dt-more" data-more>තව කියවන්න</button>' : ''}
+<section class="dt-dlbox" id="dtCard">${relBox}${dl}</section>
+${joinCard()}
+${contribCard(x)}
+${commentsBox(x)}
+<h2 class="dt-h">You May Also Like</h2>
+<div class="rail2" id="dtSim">${sim.map(rcard).join('')}${sim.map(simDup).join('')}</div>
+</div>
+${x.si ? `<div class="dt-bar" id="dtBar"><span class="dt-bar-t">${x.title}</span><button class="btn" data-dl="Sinhala">Download</button></div>` : ''}`;
+  autoScrollRail($('#dtSim'), sim.length);
+  const bar = $('#dtBar');
+  if (bar && 'IntersectionObserver' in window) {
+    dtObs = new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0));
+    dtObs.observe($('#dtCard'));
+  }
+}
+
+const pos = {};
+let curKey = '', navs = 0, dtObs = null;
+const origTitle = document.title;
+const detailId = k => { const m = /^movie-(\d+)$/.exec(k); return m && find(m[1]) ? +m[1] : 0; };
+history.scrollRestoration = 'manual';
+
+function route() {
+  const key = location.hash.slice(1), prevKey = curKey;
+  pos[prevKey] = window.scrollY;
+  const d = detailId(key), p = profileId(key), isL = key in LISTS;
+  const fromView = detailId(prevKey) || profileId(prevKey) || prevKey in LISTS;
+  const restore = () => requestAnimationFrame(() => window.scrollTo(0, pos[key] ?? 0));
+  cancelAnimationFrame(simRaf);
+  if (dtObs) { dtObs.disconnect(); dtObs = null; }
+  document.body.classList.toggle('is-list', isL);
+  document.body.classList.toggle('is-detail', !!d);
+  document.body.classList.toggle('is-profile', !!p);
+  if (d) { renderDetail(find(d)); window.scrollTo(0, 0); }
+  else if (p) { renderProfile(CONTRIBUTORS[p]); window.scrollTo(0, 0); }
+  else {
+    document.title = origTitle;
+    if (isL) {
+      if (!(listKey === key && detailId(prevKey))) listPage = 1;
+      listKey = key; renderList();
+      detailId(prevKey) ? restore() : window.scrollTo(0, 0);
+    } else if (fromView) {
+      if (detailId(prevKey) && pos[key] !== undefined) restore();
+      else { const t = key && document.getElementById(key); t ? t.scrollIntoView() : window.scrollTo(0, 0); }
+    }
+  }
+  curKey = key; navs++;
+}
+window.addEventListener('hashchange', route);
+route();
