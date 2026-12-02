@@ -218,11 +218,22 @@ document.addEventListener('click', e => {
     q.value = st.genre; paintInline(); renderGenres();
     return (st.genre ? $('#results') : $('#hero')).scrollIntoView();
   }
+  const ep = t.closest('[data-ep]');
+  if (ep && !ep.disabled) return epAction(ep.dataset.ep);
+  const eg = t.closest('[data-epgo]');
+  if (eg) { const [a, b] = eg.dataset.epgo.split('-'); epSet(+a, +b); return closeVc(); }
   const dl = t.closest('[data-dl]');
   if (dl) {
+    const it = find(detailId(curKey)), u = it && (dl.dataset.dl === 'Sinhala' ? it.siUrl : it.enUrl);
+    if (u) { window.open(u, '_blank', 'noopener'); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
   }
+  if (t.closest('[data-vcx]') || t.id === 'vcPop') return closeVc();
+  const vq = t.closest('[data-vcq]');
+  if (vq) return toast(`Demo only: no ${VC[$('#vcPop').dataset.k].name} ${vq.dataset.vcq}p link is set for this title.`);
+  const vc = t.closest('[data-vc]');
+  if (vc) return openVc(vc.dataset.vc);
   if (t.closest('[data-demo]')) { e.preventDefault(); return toast('Link not set up yet. Add your community URLs in index.html.'); }
   if (t.closest('#dClose') || t === dlg) dlg.close();
 });
@@ -295,8 +306,13 @@ $('#reqForm').addEventListener('submit', e => {
   name.setAttribute('aria-invalid', n.length < 2);
   link.setAttribute('aria-invalid', !!err && n.length >= 2);
   out.className = 'msg ' + (err ? 'err' : 'ok');
-  out.textContent = err || `Demo mode: \u201C${n}\u201D passed validation but was not sent anywhere. Connect a backend to store requests.`;
-  if (!err) e.target.reset();
+  out.textContent = err;
+  if (err) return;
+  if (!FDB) { out.textContent = 'Could not send right now. Please try again later.'; out.className = 'msg err'; return; }
+  const form = e.target;
+  FDB.collection('requests').add({ name: n, link: l, t: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(() => { out.className = 'msg ok'; out.textContent = 'Request sent. Thank you!'; form.reset(); })
+    .catch(() => { out.className = 'msg err'; out.textContent = 'Could not send right now. Please try again later.'; });
 });
 
 /* ---------- Init ---------- */
@@ -310,6 +326,18 @@ const LISTS = {
   'all-series': ['Latest TV Series', 'series', '#series'],
   'all-kdrama': ['K-Drama', 'kdrama', '#kdrama'],
 };
+const gSlug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const GENRE_OPTS = ['All Genres', 'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Mystery', 'Romance', 'Sci-Fi', 'Thriller', 'War', 'Western'];
+const gMatch = (x, g) => x.genre.some(n => n.toLowerCase() === g.toLowerCase());
+const isGenreKey = k => k === 'all-genres' || /^genre-[a-z0-9-]+$/.test(k);
+// Resolves a hash key to [title, filter, backHref]; covers the fixed lists and the genre page (#all-genres, #genre-<slug>).
+function listDef(key) {
+  if (LISTS[key]) return LISTS[key];
+  if (key === 'all-genres') return ['Browse by Genre', null, '#genres-sec'];
+  const m = /^genre-([a-z0-9-]+)$/.exec(key);
+  const g = m && GENRE_OPTS.slice(1).find(n => gSlug(n) === m[1]);
+  return g ? [g, null, '#genres-sec'] : null;
+}
 const PER_PAGE = 14;
 let listKey = '', listSort = 'new', listPage = 1;
 
@@ -338,9 +366,105 @@ function renderPager(pages) {
     `<button data-page="${listPage + 1}" aria-label="Next page" ${listPage === pages ? 'disabled' : ''}>&rsaquo;</button>`;
 }
 
+/* ---------- Browse by Genre page (single dropdown) ---------- */
+let gSel = '', gTimer = 0, gAct = 0;
+const ICON_CHEV = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const ICON_CHECK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+function buildDd() {
+  const box = $('#gdd');
+  if (box.dataset.ready) return;
+  box.dataset.ready = '1';
+  box.innerHTML = `<button type="button" class="gdd-btn" id="gddBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="gddList"><span class="gdd-v" id="gddVal">All Genres</span>${ICON_CHEV}</button>
+<ul class="gdd-list" id="gddList" role="listbox" tabindex="-1" aria-label="Genre">${GENRE_OPTS.map((n, i) => `<li role="option" id="gopt${i}" data-gi="${i}">${n}${ICON_CHECK}</li>`).join('')}</ul>`;
+}
+function paintDd() {
+  const cur = gSel || 'All Genres';
+  $('#gddVal').textContent = cur;
+  $$('#gddList li').forEach((li, i) => { const on = GENRE_OPTS[i] === cur; li.setAttribute('aria-selected', on); if (on) gAct = i; });
+}
+function openDd() {
+  const box = $('#gdd'), list = $('#gddList');
+  box.classList.add('open');
+  $('#gddBtn').setAttribute('aria-expanded', 'true');
+  setAct(gAct);
+  list.focus({ preventScroll: true });
+}
+function closeDd(refocus) {
+  const box = $('#gdd');
+  if (!box || !box.classList.contains('open')) return;
+  box.classList.remove('open');
+  $('#gddBtn').setAttribute('aria-expanded', 'false');
+  if (refocus) $('#gddBtn').focus({ preventScroll: true });
+}
+function setAct(i) {
+  gAct = Math.max(0, Math.min(GENRE_OPTS.length - 1, i));
+  $$('#gddList li').forEach((li, j) => li.classList.toggle('act', j === gAct));
+  const li = $('#gopt' + gAct);
+  $('#gddList').setAttribute('aria-activedescendant', 'gopt' + gAct);
+  if (li) li.scrollIntoView({ block: 'nearest' });
+}
+function selectGenre(i) {
+  const name = GENRE_OPTS[i];
+  gSel = i === 0 ? '' : name;
+  const key = i === 0 ? 'all-genres' : 'genre-' + gSlug(name);
+  listKey = key; curKey = key; listPage = 1;
+  try { history.replaceState(null, '', '#' + key); } catch { /* sandboxed */ }
+  paintDd();
+  paintGenreResults(true);
+}
+function paintGenreResults(delay) {
+  clearTimeout(gTimer);
+  const grid = $('#lsGrid'), pager = $('#lsPager'), cnt = $('#gsCount');
+  const run = () => {
+    grid.removeAttribute('aria-busy');
+    try {
+      const l = ITEMS.filter(x => !gSel || gMatch(x, gSel)).sort((a, b) => a.days - b.days);
+      cnt.textContent = `${l.length} ${l.length === 1 ? 'subtitle' : 'subtitles'}${gSel ? ' \u00B7 ' + gSel : ''}`;
+      if (!l.length) {
+        grid.innerHTML = `<div class="empty gs-state"><strong>No subtitles found</strong><p>There are no ${gSel} subtitles yet. Try another genre.</p></div>`;
+        pager.innerHTML = '';
+        return;
+      }
+      const pages = Math.max(1, Math.ceil(l.length / PER_PAGE));
+      listPage = Math.min(Math.max(listPage, 1), pages);
+      grid.innerHTML = l.slice((listPage - 1) * PER_PAGE, listPage * PER_PAGE).map(lrow).join('');
+      renderPager(pages);
+    } catch (e) {
+      cnt.textContent = '';
+      grid.innerHTML = '<div class="empty gs-state"><strong>Something went wrong</strong><p>We couldn\u2019t load the subtitles.</p><button type="button" class="btn" data-gretry>Try again</button></div>';
+      pager.innerHTML = '';
+    }
+  };
+  if (delay) {
+    grid.setAttribute('aria-busy', 'true');
+    grid.innerHTML = '<div class="lr sk" aria-hidden="true"></div><div class="lr sk" aria-hidden="true"></div><div class="lr sk" aria-hidden="true"></div>';
+    pager.innerHTML = '';
+    cnt.textContent = 'Loading\u2026';
+    gTimer = setTimeout(run, 260);
+  } else run();
+}
+function renderGenrePage() {
+  buildDd();
+  const [title] = listDef(listKey);
+  gSel = listKey === 'all-genres' ? '' : title;
+  $('#lsTitle').textContent = 'Browse by Genre';
+  $('#lsBack').setAttribute('href', '#genres-sec');
+  $('.ls-sort').style.display = 'none';
+  paintDd();
+  paintGenreResults(false);
+}
+
 function renderList() {
-  const [title, type, back] = LISTS[listKey];
-  const l = ITEMS.filter(x => x.type === type);
+  const [title, type, back] = listDef(listKey);
+  const gm = isGenreKey(listKey);
+  clearTimeout(gTimer);
+  ['#gsSub', '#gdd', '#gsCount'].forEach(q => { $(q).hidden = !gm; });
+  $('#lsCount').hidden = gm;
+  $('#lsGrid').removeAttribute('aria-busy');
+  closeDd();
+  if (gm) return renderGenrePage();
+  $('.ls-sort').style.display = '';
+  const l = ITEMS.filter(typeof type === 'function' ? type : x => x.type === type);
   l.sort(listSort === 'az' ? (a, b) => a.title.localeCompare(b.title)
     : listSort === 'year' ? (a, b) => b.year - a.year || a.days - b.days
     : (a, b) => a.days - b.days);
@@ -480,6 +604,93 @@ function autoScrollRail(el, n) {
 }
 const simDup = x => rcard(x).replace('<article class="rc"', '<article class="rc" aria-hidden="true"').replace('<button', '<button tabindex="-1"');
 
+/* ---------- Matching video copy (Telegram Bot / Direct Download) ----------
+   Tapping a row opens a popup with the qualities.
+   Telegram and Direct Download: 480p / 720p / 1080p
+   Per item: tgBot: { 480: 'https://t.me/..', 720: '..', 1080: '..' }   direct: { 480: '..', 720: '..', 1080: '..' }
+   File size (optional): sizes: { 480: '450 MB', 720: '900 MB', 1080: '1.8 GB' }  or per source: sizes: { tg: {..}, dd: {..} }
+   Encode (optional): encode: { 480: 'x264', 720: 'x265', 1080: 'HEVC' }  or per source: encode: { tg: {..}, dd: {..} }
+   (a single string works for every quality; '' = Unavailable; not set = demo toast) */
+const ICON_DL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>';
+const ICON_TGO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11l6 2.5L11 20l3-4 5 3z"/><path d="m9 13.5 12-9.5"/></svg>';
+const VC = {
+  tg: { name: 'Telegram Bot', title: 'Telegram Download', icon: ICON_TGO, key: 'tgBot', q: ['480', '720', '1080'] },
+  dd: { name: 'Direct Download', title: 'Direct Download', icon: ICON_DL, key: 'direct', q: ['480', '720', '1080'] }
+};
+let vcItem = null;
+const vcSize = (x, k, q) => { const z = x.sizes; return z && (z[k] && typeof z[k] === 'object' ? z[k][q] : z[q]) || ''; };
+const vcEnc = (x, k, q) => { const z = x.encode; return z && (z[k] && typeof z[k] === 'object' ? z[k][q] : z[q]) || ''; };
+const vcUrl = (x, k, q) => { const v = x[VC[k].key]; return v && typeof v === 'object' ? v[q] : v; };
+function videoCopy(x) {
+  vcItem = x;
+  const row = k => {
+    const on = VC[k].q.some(q => vcUrl(x, k, q) !== '');
+    const inner = `<span class="vc-i">${VC[k].icon}</span><span class="vc-n">${VC[k].name}</span>${on ? '' : '<span class="vc-s off">Unavailable</span>'}`;
+    return on ? `<button type="button" class="vc-row ${k}" data-vc="${k}" aria-haspopup="dialog">${inner}</button>` : `<div class="vc-row ${k} off">${inner}</div>`;
+  };
+  return `<div class="vc"><h2 class="vc-t">මෙම උපසිරැසියට ගැළපෙන වීඩියෝ පිටපත ලබාගන්න <span>(Download the matching video file for this subtitle)</span> 👇</h2>
+<div class="vc-box">${row('tg')}${row('dd')}</div></div>`;
+}
+function closeVc() { const m = $('#vcPop'); if (m) { m.remove(); document.removeEventListener('keydown', vcKey); } }
+function vcKey(e) { if (e.key === 'Escape') closeVc(); }
+function openVc(k) {
+  closeVc();
+  const x = vcItem; if (!x) return;
+  const d = VC[k];
+  const opts = d.q.map(q => {
+    const u = vcUrl(x, k, q), off = u === '';
+    const tag = off ? 'div' : u ? 'a' : 'button';
+    const at = off ? ' class="vc-opt off"' : u ? ` class="vc-opt" href="${u}" target="_blank" rel="noopener"` : ` type="button" class="vc-opt" data-vcq="${q}"`;
+    return `<${tag}${at}><span class="vc-i">${d.icon}</span><span class="vc-n">${q}p${[vcSize(x, k, q), vcEnc(x, k, q)].filter(Boolean).length ? `<small>${[vcSize(x, k, q), vcEnc(x, k, q)].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="vc-s${off ? ' off' : ''}">${off ? 'Unavailable' : 'Download'}</span></${tag}>`;
+  }).join('');
+  const el = document.createElement('div');
+  el.id = 'vcPop'; el.className = 'vc-pop'; el.dataset.k = k;
+  el.innerHTML = `<div class="vc-sheet" role="dialog" aria-modal="true" aria-label="${d.title}"><div class="vc-head"><h3>${d.title}</h3><button type="button" class="vc-x" data-vcx aria-label="Close">&times;</button></div><div class="vc-opts">${opts}</div></div>`;
+  document.body.appendChild(el);
+  document.addEventListener('keydown', vcKey);
+  const f = $('.vc-opt:not(.off)', el); if (f) f.focus();
+}
+
+/* ---------- TV episode navigation: All Episodes / Previous / Next ---------- */
+let epX = null;
+const epPer = x => Math.max(1, Math.round(x.eps / x.seasons));
+function epNav(x) {
+  epX = x;
+  return `<div class="ep-nav"><button type="button" class="ep-btn" data-ep="all">All Episodes</button>
+<div class="ep-row"><button type="button" class="ep-btn" id="epPrev" data-ep="prev">Previous Episode</button><button type="button" class="ep-btn red" id="epNext" data-ep="next">Next Episode</button></div></div>`;
+}
+function epSync() {
+  const s = $('#detail #sSel'), e = $('#detail #eSel');
+  if (!s || !e || !epX) return;
+  const p = $('#epPrev'), n = $('#epNext');
+  if (p) p.disabled = +s.value === 1 && +e.value === 1;
+  if (n) n.disabled = +s.value === epX.seasons && +e.value === epPer(epX);
+}
+function epSet(si, ei) { $('#detail #sSel').value = si; $('#detail #eSel').value = ei; epSync(); }
+function epAction(a) {
+  const s = $('#detail #sSel'), e = $('#detail #eSel');
+  if (!s || !e || !epX) return;
+  const per = epPer(epX);
+  let si = +s.value, ei = +e.value;
+  if (a === 'all') return openEps(si, ei);
+  if (a === 'next') { if (ei < per) ei++; else if (si < epX.seasons) { si++; ei = 1; } else return; }
+  else { if (ei > 1) ei--; else if (si > 1) { si--; ei = per; } else return; }
+  epSet(si, ei);
+}
+function openEps(cs, ce) {
+  closeVc();
+  const per = epPer(epX);
+  const body = Array.from({ length: epX.seasons }, (_, i) => i + 1).map(si =>
+    `<h4>Season ${si}</h4><div class="ep-grid">${Array.from({ length: per }, (_, j) => j + 1).map(ei =>
+      `<button type="button" class="ep-n${si === cs && ei === ce ? ' on' : ''}" data-epgo="${si}-${ei}">${ei}</button>`).join('')}</div>`).join('');
+  const el = document.createElement('div');
+  el.id = 'vcPop'; el.className = 'vc-pop'; el.dataset.k = 'ep';
+  el.innerHTML = `<div class="vc-sheet ep-sheet" role="dialog" aria-modal="true" aria-label="All Episodes"><div class="vc-head"><h3>All Episodes</h3><button type="button" class="vc-x" data-vcx aria-label="Close">&times;</button></div><div class="ep-scroll">${body}</div></div>`;
+  document.body.appendChild(el);
+  document.addEventListener('keydown', vcKey);
+  const on = $('.ep-n.on', el); if (on) on.scrollIntoView({ block: 'center' });
+}
+
 function renderDetail(x) {
   const tv = isTV(x), per = tv ? Math.max(1, Math.round(x.eps / x.seasons)) : 0;
   const opts = n => Array.from({ length: n }, (_, i) => `<option>${i + 1}</option>`).join('');
@@ -493,7 +704,7 @@ function renderDetail(x) {
   const rel = x.rel === undefined ? 'WEB' : x.rel;
   const relBox = x.si && rel ? `<div class="rl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg><span>මෙම උපසිරැසිය <b>${rel} පිටපත් සඳහා ගැළපේ</b></span></div>` : '';
   const dl = x.si
-    ? `${tv ? `<div class="sel"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}
+    ? `${tv ? `<div class="sel" style="display:none" aria-hidden="true"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}
 <button class="btn dt-dl" data-dl="Sinhala"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>Download Sinhala Subtitle</button>`
     : `<p class="dt-none">මේකට Sinhala subtitle එකක් තාම නැහැ.</p><a class="btn dt-dl" href="#request" data-goreq>Subtitle එකක් Request කරන්න</a>`;
   $('#detail').innerHTML = `<div class="dt-top"><a class="dt-back" href="#top" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
@@ -505,20 +716,16 @@ function renderDetail(x) {
 <div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
 <h2 class="dt-h">Plot (කතාව)</h2>
 <p class="dt-syn${long ? ' clamp' : ''}" id="dtSyn">${x.overview}</p>${long ? '<button class="dt-more" data-more>තව කියවන්න</button>' : ''}
-<section class="dt-dlbox" id="dtCard">${relBox}${dl}</section>
+<section class="dt-dlbox" id="dtCard">${relBox}${dl}${x.si ? videoCopy(x) : ''}${x.si && tv ? epNav(x) : ''}</section>
 ${joinCard()}
 ${contribCard(x)}
 ${commentsBox(x)}
 <h2 class="dt-h">You May Also Like</h2>
 <div class="rail2" id="dtSim">${sim.map(rcard).join('')}${sim.map(simDup).join('')}</div>
 </div>
-${x.si ? `<div class="dt-bar" id="dtBar"><span class="dt-bar-t">${x.title}</span><button class="btn" data-dl="Sinhala">Download</button></div>` : ''}`;
+`;
   autoScrollRail($('#dtSim'), sim.length);
-  const bar = $('#dtBar');
-  if (bar && 'IntersectionObserver' in window) {
-    dtObs = new IntersectionObserver(([e]) => bar.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top < 0));
-    dtObs.observe($('#dtCard'));
-  }
+  epSync();
 }
 
 const pos = {};
@@ -530,8 +737,8 @@ history.scrollRestoration = 'manual';
 function route() {
   const key = location.hash.slice(1), prevKey = curKey;
   pos[prevKey] = window.scrollY;
-  const d = detailId(key), p = profileId(key), isL = key in LISTS;
-  const fromView = detailId(prevKey) || profileId(prevKey) || prevKey in LISTS;
+  const d = detailId(key), p = profileId(key), isL = !!listDef(key);
+  const fromView = detailId(prevKey) || profileId(prevKey) || !!listDef(prevKey);
   const restore = () => requestAnimationFrame(() => window.scrollTo(0, pos[key] ?? 0));
   cancelAnimationFrame(simRaf);
   if (dtObs) { dtObs.disconnect(); dtObs = null; }
@@ -555,3 +762,61 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 route();
+
+document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#detail') && (e.target.id === 'sSel' || e.target.id === 'eSel')) epSync(); });
+
+/* Genre dropdown events */
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (!t.closest) return;
+  if (t.closest('#gddBtn')) { return $('#gdd').classList.contains('open') ? closeDd(true) : openDd(); }
+  const li = t.closest('#gddList li');
+  if (li) { selectGenre(+li.dataset.gi); return closeDd(true); }
+  if (t.closest('[data-gretry]')) return paintGenreResults(true);
+  if (!t.closest('#gdd')) closeDd();
+});
+document.addEventListener('keydown', e => {
+  const open = $('#gdd') && $('#gdd').classList.contains('open');
+  if (e.target.id === 'gddBtn' && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); return openDd(); }
+  if (!open || e.target.id !== 'gddList') return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); setAct(gAct + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setAct(gAct - 1); }
+  else if (e.key === 'Home') { e.preventDefault(); setAct(0); }
+  else if (e.key === 'End') { e.preventDefault(); setAct(GENRE_OPTS.length - 1); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectGenre(gAct); closeDd(true); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeDd(true); }
+  else if (e.key === 'Tab') closeDd();
+});
+
+
+/* ---------- Firebase live data (titles managed from admin.html) ---------- */
+const firebaseConfig = {
+  apiKey: "AIzaSyAi-IMmy6ugEuxYt4LYQdj3qMak02XAEx0",
+  authDomain: "cinzzon-moviehub.firebaseapp.com",
+  projectId: "cinzzon-moviehub",
+  storageBucket: "cinzzon-moviehub.firebasestorage.app",
+  messagingSenderId: "973294173535",
+  appId: "1:973294173535:web:e86fc4498fb972d71b8aea"
+};
+let FDB = null;
+try { if (window.firebase) { firebase.initializeApp(firebaseConfig); FDB = firebase.firestore(); } } catch (err) { console.warn(err); }
+
+function loadLive() {
+  if (!FDB) return;
+  FDB.collection('titles').get().then(snap => {
+    if (snap.empty) return; // nothing added yet: keep the sample data
+    const now = Date.now();
+    const list = snap.docs.map(d => {
+      const x = d.data();
+      const t = x.up ? new Date(x.up).getTime() : (x.created && x.created.toMillis ? x.created.toMillis() : now);
+      return Object.assign(x, {
+        id: +d.id, days: Math.max(0, Math.floor((now - t) / 864e5)),
+        genre: x.genre || [], overview: x.overview || '', rating: +x.rating || 0, tmdb: +x.tmdb || 0,
+        seasons: +x.seasons || 0, eps: +x.eps || 0, dl: +x.dl || 0
+      });
+    });
+    ITEMS.length = 0; ITEMS.push(...list);
+    renderRails(); renderNew(); renderStatic(); collage(); route();
+  }).catch(err => console.warn('Firestore:', err));
+}
+loadLive();

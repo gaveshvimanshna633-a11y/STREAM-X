@@ -7,6 +7,8 @@
 <meta name="description" content="Sinhala subtitles for movies, TV series, K-Drama and anime.">
 <title>MovieManiaLK Sub – Sinhala Subtitles</title>
 <link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -82,6 +84,9 @@
       <h2 id="lsTitle"></h2>
       <p id="lsCount" aria-live="polite"></p>
     </div>
+    <p class="gs-sub" id="gsSub" hidden>Explore Sinhala subtitles by your favourite genres.</p>
+    <div class="gdd" id="gdd" hidden></div>
+    <p class="gs-count" id="gsCount" hidden aria-live="polite"></p>
     <div class="ls-sort" role="group" aria-label="Sort">
       <button type="button" data-sort="new" aria-pressed="true">Newest</button>
       <button type="button" data-sort="az" aria-pressed="false">A &ndash; Z</button>
@@ -96,7 +101,7 @@
   <section class="wrap" id="profile" aria-label="Contributor profile"></section>
 
   <section class="wrap" id="genres-sec">
-    <div class="sec-head"><h2>Browse by Genre</h2></div>
+    <div class="sec-head2"><h2>Browse by Genre</h2><a class="seeall" href="#all-genres">See all <span aria-hidden="true">&rarr;</span></a></div>
     <div class="chips" id="genres"></div>
   </section>
 
@@ -127,8 +132,21 @@
 
 <footer class="foot">
   <div class="wrap">
-    <nav aria-label="Footer"><a href="#top">Home</a><a href="#latest">Latest</a><a href="#kdrama">K-Drama</a><a href="#series">TV Series</a><a href="#request">Request</a></nav>
-    <p>&copy; <span id="yr"></span> MovieManiaLK Sub. Sample data and images are for design preview only.</p>
+    <div class="ft-card">
+      <div class="ft-t"><a class="mmk-logo" href="#top" aria-label="MovieManiaLK Sub – home">
+        <span class="mmk-logo__inner">
+          <span class="mmk-word" data-text="MOVIEMANIALK">MOVIEMANIA<b>LK</b></span>
+          <span class="mmk-sub"><span class="mmk-sub__tag">SUB</span><span class="mmk-sub__line"></span></span>
+        </span>
+      </a></div>
+      <p class="ft-s">Sinhala Subtitles for Everyone.</p>
+      <div class="ft-so">
+        <a class="wa" href="https://whatsapp.com/channel/0029Vb6dIi242DccwGQfTr2R" target="_blank" rel="noopener" aria-label="WhatsApp"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg></a>
+        <a class="tg" href="https://t.me/m_mania_lk" target="_blank" rel="noopener" aria-label="Telegram"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11l6 2.5L11 20l3-4 5 3z"/><path d="m9 13.5 12-9.5"/></svg></a>
+        <a class="fb" href="https://www.facebook.com/profile.php?id=61578959931824" target="_blank" rel="noopener" aria-label="Facebook"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8.5c0-.3.2-.5.5-.5z"/></svg></a>
+      </div>
+      <p class="ft-c">&copy; <span id="yr"></span> MovieManiaLK SUB. All Rights Reserved.</p>
+    </div>
   </div>
 </footer>
 

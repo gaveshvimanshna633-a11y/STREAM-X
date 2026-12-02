@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MovieManiaLK Sub – Admin</title>
+<style>
+:root{--bg:#080808;--bg2:#111;--card:#161616;--red:#e50925;--mu:#a1a1aa;--ln:rgba(255,255,255,.09);color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f4f5;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;background:var(--bg2);border:1px solid var(--ln);border-radius:8px;padding:9px 11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--red)}
+textarea{resize:vertical;min-height:80px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:10px}label>*:not(span){margin-top:4px}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--card);border-radius:8px;padding:8px 14px}
+button:hover{border-color:#555}.pri{background:var(--red);border-color:var(--red);font-weight:700}.pri:hover{background:#ff2a48}
+.danger{color:#ff6b7f}.wrap{max-width:1100px;margin:0 auto;padding:16px}
+#login{min-height:100vh;display:grid;place-items:center;padding:16px}
+.box{width:100%;max-width:360px;background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:24px}
+.box h1{margin:0 0 4px;font-size:20px}.box p{color:var(--mu);margin:0 0 16px}
+.err{color:#ff6b7f;min-height:20px;margin:8px 0 0}
+header.top{position:sticky;top:0;z-index:5;background:rgba(8,8,8,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+header .wrap{display:flex;align-items:center;gap:12px;padding:10px 16px}header b{font-size:16px}header b i{color:var(--red);font-style:normal}
+.tabs{display:flex;gap:6px;margin-left:auto}.tabs button[aria-pressed=true]{background:var(--red);border-color:var(--red)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.bar input{flex:1;min-width:150px}.bar select{width:auto}
+.tw{overflow-x:auto;border:1px solid var(--ln);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--ln);vertical-align:middle}th{font-size:12px;color:var(--mu);font-weight:600}
+tr:last-child td{border-bottom:0}td small{display:block;color:var(--mu)}td img,.nop{width:38px;height:56px;object-fit:cover;border-radius:5px;background:#222;display:block}
+td.a{white-space:nowrap;text-align:right}td.a button{padding:5px 10px;margin-left:4px}
+.b{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#1f2a1f;color:#7ee787;margin-right:4px}.b.off{background:#2a1f1f;color:#ff8a8a}
+.empty{padding:30px;text-align:center;color:var(--mu)}
+dialog{width:min(760px,96vw);max-height:92vh;background:var(--card);color:inherit;border:1px solid var(--ln);border-radius:14px;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+.dh{position:sticky;top:0;background:var(--card);display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--ln);z-index:1}.dh h2{margin:0;font-size:17px}
+.db{padding:16px 18px}.df{position:sticky;bottom:0;background:var(--card);display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--ln)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
+@media(max-width:560px){.g2,.g3{grid-template-columns:1fr}}
+h3{font-size:13px;margin:16px 0 8px;color:#fff;border-top:1px solid var(--ln);padding-top:14px}
+.chk{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}.chk label{display:flex;align-items:center;gap:6px;margin:0;color:#f4f4f5;font-size:13px}.chk input{width:auto;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.chips label{margin:0;color:var(--mu)}
+.chips input{display:none}.chips span{display:inline-block;padding:4px 11px;border:1px solid var(--ln);border-radius:99px;cursor:pointer;font-size:12px}
+.chips input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+fieldset{border:1px solid var(--ln);border-radius:10px;margin:0 0 10px;padding:8px 12px 2px}legend{font-size:12px;color:var(--mu);padding:0 6px}
+.q{display:grid;grid-template-columns:44px 2fr 1fr 1fr;gap:6px;align-items:center;margin-bottom:8px}.q b{font-size:12px}
+@media(max-width:560px){.q{grid-template-columns:1fr}}
+.rq{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--ln)}.rq:last-child{border:0}.rq div{flex:1;min-width:0}.rq a{color:#7cc4ff;word-break:break-all}.rq small{color:var(--mu);display:block}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;border:1px solid var(--ln);padding:10px 16px;border-radius:10px;z-index:99}
+[hidden]{display:none!important}
+</style>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div id="login">
+  <form class="box" id="lf">
+    <h1>MOVIEMANIA<span style="color:var(--red)">LK</span> Admin</h1>
+    <p>Sign in to manage subtitles.</p>
+    <label><span>Email</span><input name="email" type="email" autocomplete="username" required></label>
+    <label><span>Password</span><input name="pw" type="password" autocomplete="current-password" required></label>
+    <button class="pri" style="width:100%">Sign in</button>
+    <p class="err" id="lerr" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="top"><div class="wrap">
+    <b>MOVIEMANIA<i>LK</i> Admin</b>
+    <div class="tabs">
+      <button data-tab="titles" aria-pressed="true">Titles <span id="nT"></span></button>
+      <button data-tab="reqs" aria-pressed="false">Requests <span id="nR"></span></button>
+      <button id="out">Logout</button>
+    </div>
+  </div></header>
+
+  <main class="wrap">
+    <section id="pTitles">
+      <div class="bar">
+        <input id="q" type="search" placeholder="Search title or year…">
+        <select id="ft"><option value="">All types</option><option value="movie">Movie</option><option value="series">TV Series</option><option value="kdrama">K-Drama</option><option value="anime">Anime</option></select>
+        <button class="pri" id="add">+ Add title</button>
+      </div>
+      <div class="tw"><table><thead><tr><th></th><th>Title</th><th>Subtitles</th><th>Uploaded</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+    </section>
+    <section id="pReqs" hidden>
+      <div class="tw" id="rb"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="ed">
+  <form id="f" autocomplete="off">
+    <div class="dh"><h2 id="et">Add title</h2><button type="button" id="x">&times;</button></div>
+    <div class="db">
+      <label><span>Title *</span><input name="title" required></label>
+      <div class="g3">
+        <label><span>Year *</span><input name="year" type="number" min="1900" max="2100" required></label>
+        <label><span>Type</span><select name="type"><option value="movie">Movie</option><option value="series">TV Series</option><option value="kdrama">K-Drama</option><option value="anime">Anime</option></select></label>
+        <label><span>Uploaded (date &amp; time)</span><input name="up" type="datetime-local"></label>
+      </div>
+      <div class="chips" id="gen"></div>
+      <label><span>Plot / overview</span><textarea name="overview"></textarea></label>
+      <label><span>Sinhala tagline (optional)</span><input name="tagline"></label>
+      <h3>Images &amp; ratings</h3>
+      <div class="g2">
+        <label><span>Poster (TMDB path or image URL)</span><input name="poster" placeholder="/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg"></label>
+        <label><span>Backdrop (TMDB path or image URL)</span><input name="back" placeholder="/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg"></label>
+        <label><span>IMDb rating</span><input name="rating" type="number" step="0.1" min="0" max="10"></label>
+        <label><span>TMDB rating</span><input name="tmdb" type="number" step="0.1" min="0" max="10"></label>
+        <label><span>Seasons (series only)</span><input name="seasons" type="number" min="0"></label>
+        <label><span>Total episodes (series only)</span><input name="eps" type="number" min="0"></label>
+      </div>
+      <h3>Subtitles</h3>
+      <div class="chk"><label><input type="checkbox" name="si"> Sinhala available</label><label><input type="checkbox" name="en"> English available</label></div>
+      <div class="g2">
+        <label><span>Sinhala .srt download link</span><input name="siUrl" type="url" placeholder="https://…"></label>
+        <label><span>English .srt download link</span><input name="enUrl" type="url" placeholder="https://…"></label>
+        <label><span>Release match</span><select name="rel"><option>WEB</option><option>BluRay</option><option value="">Hide notice</option></select></label>
+        <label><span>Contributor id</span><input name="by" placeholder="nilantha"></label>
+      </div>
+      <h3>Matching video files</h3>
+      <div id="src"></div>
+    </div>
+    <div class="df"><button type="button" id="cx">Cancel</button><button class="pri" id="sv">Save</button></div>
+  </form>
+</dialog>
+<div id="toast" hidden></div>
+
+<script>
+/* ---------- Config ---------- */
+const firebaseConfig = {
+  apiKey: "AIzaSyAi-IMmy6ugEuxYt4LYQdj3qMak02XAEx0",
+  authDomain: "cinzzon-moviehub.firebaseapp.com",
+  projectId: "cinzzon-moviehub",
+  storageBucket: "cinzzon-moviehub.firebasestorage.app",
+  messagingSenderId: "973294173535",
+  appId: "1:973294173535:web:e86fc4498fb972d71b8aea"
+};
+// Admin emails (UI gate only; the real protection is firestore.rules). Same list goes in the rules.
+const ADMIN_EMAILS = []; // e.g. ['you@gmail.com']
+// TEST ONLY: pre-fills the login form. DELETE this line (set to null) before the site goes public.
+const TEST_LOGIN = { email: '', pw: 'sub12##' }; // put your admin email in email: '...'
+
+const GENRES = ['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Family','Fantasy','History','Horror','Mystery','Romance','Sci-Fi','Thriller','War','Western'];
+const Q = ['480','720','1080'], SRC = [['tg','Telegram Bot'],['dd','Direct Download']];
+const TL = { movie:'Movie', series:'TV Series', kdrama:'K-Drama', anime:'Anime' };
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = t => { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); };
+const nowLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const imgPath = s => { s = (s || '').trim(); const m = s.match(/\/t\/p\/[^/]+(\/[^/?#]+)/); s = m ? m[1] : s; return s && !/^https?:/.test(s) && s[0] !== '/' ? '/' + s : s; };
+const imgSrc = p => !p ? '' : /^https?:/.test(p) ? p : 'https://image.tmdb.org/t/p/w154' + p;
+
+let db, auth, items = [], reqs = [], editId = null, unsub = [];
+
+window.addEventListener('load', () => {
+  firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore();
+  $('#gen').innerHTML = GENRES.map(g => `<label><input type="checkbox" name="g" value="${g}"><span>${g}</span></label>`).join('');
+  $('#src').innerHTML = SRC.map(([k, n]) => `<fieldset><legend>${n}</legend>${Q.map(q => `<div class="q"><b>${q}p</b>
+    <input data-k="${k}" data-q="${q}" data-f="url" placeholder="Link (empty = Unavailable)"><input data-k="${k}" data-q="${q}" data-f="size" placeholder="Size e.g. 900 MB"><input data-k="${k}" data-q="${q}" data-f="enc" placeholder="Encode e.g. x265"></div>`).join('')}</fieldset>`).join('');
+
+  if (typeof TEST_LOGIN !== 'undefined' && TEST_LOGIN) { $('#lf').email.value = TEST_LOGIN.email; $('#lf').pw.value = TEST_LOGIN.pw; }
+  auth.onAuthStateChanged(u => {
+    const ok = u && (!ADMIN_EMAILS.length || ADMIN_EMAILS.includes(u.email));
+    if (u && !ok) { $('#lerr').textContent = 'This account is not an admin.'; auth.signOut(); return; }
+    $('#login').hidden = !!ok; $('#app').hidden = !ok;
+    unsub.forEach(f => f()); unsub = [];
+    if (!ok) return;
+    unsub.push(db.collection('titles').onSnapshot(s => { items = s.docs.map(d => ({ ...d.data(), id: d.id })); renderT(); }, e => toast('Titles: ' + e.message)));
+    unsub.push(db.collection('requests').orderBy('t', 'desc').onSnapshot(s => { reqs = s.docs.map(d => ({ ...d.data(), id: d.id })); renderR(); }, e => toast('Requests: ' + e.message)));
+  });
+});
+
+/* ---------- Auth ---------- */
+$('#lf').onsubmit = async e => {
+  e.preventDefault(); $('#lerr').textContent = '';
+  try { await auth.signInWithEmailAndPassword(e.target.email.value.trim(), e.target.pw.value); }
+  catch (err) { $('#lerr').textContent = 'Sign-in failed: ' + (err.code || err.message); }
+};
+$('#out').onclick = () => auth.signOut();
+
+/* ---------- Tabs ---------- */
+$$('[data-tab]').forEach(b => b.onclick = () => {
+  $$('[data-tab]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  $('#pTitles').hidden = b.dataset.tab !== 'titles'; $('#pReqs').hidden = b.dataset.tab !== 'reqs';
+});
+
+/* ---------- Titles list ---------- */
+function renderT() {
+  const q = $('#q').value.trim().toLowerCase(), ty = $('#ft').value;
+  $('#nT').textContent = `(${items.length})`;
+  const l = items.filter(x => (!ty || x.type === ty) && (!q || (x.title || '').toLowerCase().includes(q) || String(x.year) === q))
+    .sort((a, b) => (b.up || '').localeCompare(a.up || ''));
+  $('#tb').innerHTML = l.length ? l.map(x => `<tr>
+    <td>${x.poster ? `<img src="${esc(imgSrc(x.poster))}" alt="" loading="lazy">` : '<span class="nop"></span>'}</td>
+    <td><b>${esc(x.title)}</b><small>${esc(x.year)} · ${TL[x.type] || x.type}</small></td>
+    <td><span class="b ${x.si ? '' : 'off'}">SI</span><span class="b ${x.en ? '' : 'off'}">EN</span></td>
+    <td>${x.up ? esc(x.up.replace('T', ' ')) : '—'}</td>
+    <td class="a"><button data-e="${x.id}">Edit</button><button class="danger" data-d="${x.id}">Delete</button></td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">${items.length ? 'No matches.' : 'No titles yet. Click “+ Add title”.'}</td></tr>`;
+}
+$('#q').oninput = $('#ft').onchange = renderT;
+$('#tb').onclick = async e => {
+  const ed = e.target.closest('[data-e]'), dl = e.target.closest('[data-d]');
+  if (ed) openEd(items.find(x => x.id === ed.dataset.e));
+  if (dl) {
+    const x = items.find(i => i.id === dl.dataset.d);
+    if (x && confirm(`Delete “${x.title}”? This cannot be undone.`)) db.collection('titles').doc(x.id).delete().then(() => toast('Deleted')).catch(err => toast(err.message));
+  }
+};
+
+/* ---------- Editor ---------- */
+const f = $('#f'), el = n => f.elements[n];
+function openEd(x) {
+  f.reset(); editId = x ? x.id : null;
+  $('#et').textContent = x ? 'Edit title' : 'Add title';
+  const d = x || { year: new Date().getFullYear(), type: 'movie', si: true, rel: 'WEB', by: 'nilantha', up: nowLocal(), seasons: 0, eps: 0 };
+  ['title','year','type','up','overview','tagline','rating','tmdb','seasons','eps','siUrl','enUrl','rel','by'].forEach(n => el(n).value = d[n] ?? '');
+  el('poster').value = d.poster || ''; el('back').value = d.back || '';
+  el('si').checked = !!d.si; el('en').checked = !!d.en;
+  $$('#gen input').forEach(c => c.checked = (d.genre || []).includes(c.value));
+  $$('#src input').forEach(i => {
+    const { k, q, f: fl } = i.dataset;
+    i.value = (fl === 'url' ? (k === 'tg' ? d.tgBot : d.direct)?.[q] : fl === 'size' ? d.sizes?.[k]?.[q] : d.encode?.[k]?.[q]) || '';
+  });
+  $('#ed').showModal();
+}
+$('#add').onclick = () => openEd(null);
+$('#x').onclick = $('#cx').onclick = () => $('#ed').close();
+
+f.onsubmit = async e => {
+  e.preventDefault();
+  const type = el('type').value, tv = type !== 'movie';
+  const num = n => (el(n).value === '' ? 0 : +el(n).value);
+  let seasons = tv ? num('seasons') : 0, eps = tv ? num('eps') : 0;
+  if ((type === 'series' || type === 'kdrama') && seasons < 1) seasons = 1;
+  if (seasons && eps < seasons) eps = seasons;
+  const data = {
+    title: el('title').value.trim(), year: num('year'), type,
+    genre: $$('#gen input:checked').map(c => c.value),
+    overview: el('overview').value.trim(), tagline: el('tagline').value.trim(),
+    poster: imgPath(el('poster').value), back: imgPath(el('back').value),
+    rating: num('rating'), tmdb: num('tmdb'), seasons, eps,
+    si: el('si').checked, en: el('en').checked,
+    siUrl: el('siUrl').value.trim(), enUrl: el('enUrl').value.trim(),
+    rel: el('rel').value, by: el('by').value.trim() || 'nilantha',
+    up: el('up').value || nowLocal(),
+    tgBot: { 480: '', 720: '', 1080: '' }, direct: { 480: '', 720: '', 1080: '' },
+    sizes: { tg: {}, dd: {} }, encode: { tg: {}, dd: {} }
+  };
+  $$('#src input').forEach(i => {
+    const { k, q, f: fl } = i.dataset, v = i.value.trim();
+    if (fl === 'url') (k === 'tg' ? data.tgBot : data.direct)[q] = v;
+    else if (v) (fl === 'size' ? data.sizes : data.encode)[k][q] = v;
+  });
+  const id = editId || String(Date.now()); // numeric id: the site routes as #movie-<id>
+  if (!editId) { data.dl = 0; data.created = firebase.firestore.FieldValue.serverTimestamp(); }
+  $('#sv').disabled = true;
+  try { await db.collection('titles').doc(id).set(data, { merge: true }); $('#ed').close(); toast(editId ? 'Saved' : 'Title added'); }
+  catch (err) { toast('Save failed: ' + err.message); }
+  $('#sv').disabled = false;
+};
+
+/* ---------- Requests ---------- */
+function renderR() {
+  $('#nR').textContent = reqs.length ? `(${reqs.length})` : '';
+  $('#rb').innerHTML = reqs.length ? reqs.map(r => `<div class="rq"><div><b>${esc(r.name)}</b>
+    ${r.link ? `<small><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></small>` : ''}
+    <small>${r.t ? r.t.toDate().toLocaleString() : ''}</small></div>
+    <button data-add="${esc(r.id)}">Add title</button><button class="danger" data-r="${esc(r.id)}">Done</button></div>`).join('')
+    : '<div class="empty">No requests.</div>';
+}
+$('#rb').onclick = e => {
+  const d = e.target.closest('[data-r]'), a = e.target.closest('[data-add]');
+  if (d) db.collection('requests').doc(d.dataset.r).delete().catch(err => toast(err.message));
+  if (a) { const r = reqs.find(x => x.id === a.dataset.add); openEd(null); el('title').value = r.name; }
+};
+</script>
+</body>
+</html>
