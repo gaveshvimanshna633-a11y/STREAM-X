@@ -32,6 +32,8 @@ button.g{background:#232323}button.d{background:#3a0f16}button:disabled{opacity:
 .it .b{display:flex;gap:6px}.it .b button{padding:7px 12px;font-size:.85rem}
 .msg{min-height:1.4em;margin-top:10px;color:#7ee787}.msg.e{color:#ff6b7a}
 .pv{display:flex;gap:12px;align-items:center}.pv img{width:64px;border-radius:8px}
+summary{cursor:pointer;font-weight:600}
+.chip{display:inline-flex;align-items:center;background:#101010;border:1px solid var(--ln);border-radius:999px;margin:4px 4px 0 0}.chip button{background:none;padding:6px 10px;font-weight:500;font-size:.85rem}
 [hidden]{display:none!important}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -63,7 +65,19 @@ button.g{background:#232323}button.d{background:#3a0f16}button:disabled{opacity:
       <div class="res" id="res"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="tvBox" hidden>
+      <p id="exNote" style="color:var(--mu);font-size:.85rem;margin:0"></p>
+      <div class="row">
+        <label>Season<input id="e_s" type="number" min="1" value="1"></label>
+        <label>Episode<input id="e_e" type="number" min="1" value="1"></label>
+      </div>
+      <label>Sinhala .srt link<input id="e_si" type="url" placeholder="https://…"></label>
+      <label>English .srt link <small>(optional)</small><input id="e_en" type="url" placeholder="https://…"></label>
+      <div id="e_list"></div>
+    </div>
+
+    <details class="card" id="meta" open>
+      <summary>Title details</summary>
       <div class="pv" id="pv" hidden><img id="pvi" alt=""><small id="pvt" style="color:var(--mu)"></small></div>
       <label>Title<input id="f_title"></label>
       <div class="row">
@@ -87,23 +101,10 @@ button.g{background:#232323}button.d{background:#3a0f16}button:disabled{opacity:
         <label>English .srt link<input id="f_en" type="url" placeholder="https://…"></label>
       </div>
 
-      <div id="tvBox" hidden>
-        <div class="row">
-          <label>Seasons<input id="f_seasons" type="number" min="1"></label>
-          <label>Total episodes<input id="f_eps" type="number" min="1"></label>
-        </div>
-        <h3>Subtitles per episode</h3>
-        <div class="row">
-          <label style="margin-top:0">Season<select id="e_s"></select></label>
-          <label style="margin-top:0">Episode<input id="e_e" type="number" min="1" value="1"></label>
-        </div>
-        <label>Sinhala .srt link<input id="e_si" type="url"></label>
-        <label>English .srt link<input id="e_en" type="url"></label>
-        <button type="button" class="g" id="e_add" style="margin-top:10px">Add / update episode</button>
-        <div id="e_list"></div>
-      </div>
+    </details>
 
-      <button id="save" style="margin-top:18px;width:100%">Save to site</button>
+    <div class="card">
+      <button id="save" style="width:100%">Save to site</button>
       <p class="msg" id="msg" role="status"></p>
     </div>
   </div>
@@ -155,17 +156,18 @@ function setMode(m) {
   const manage = m === 'manage';
   $('#formView').hidden = manage; $('#manageView').hidden = !manage;
   if (manage) return loadList();
-  $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv';
+  $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv'; $('#meta').open = m !== 'tv';
+  $('#save').textContent = m === 'tv' ? 'Save episode to site' : 'Save to site';
   reset();
 }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 
 function reset() {
   cur = { episodes: {}, seasonEps: {} };
-  document.querySelectorAll('#formView input,#formView textarea').forEach(i => { if (i.id !== 'e_e') i.value = ''; });
-  $('#e_e').value = 1; $('#res').innerHTML = '';
+  document.querySelectorAll('#formView input,#formView textarea').forEach(i => { i.value = ''; });
+  $('#res').innerHTML = '';
   $('#f_type').value = mode === 'tv' ? 'series' : 'movie';
-  msg(''); prev(); seasonOpts(); epList();
+  $('#exNote').textContent = ''; msg(''); prev(); nextEp(); epLoad(); epList();
 }
 
 /* ---------- TMDB search ---------- */
@@ -193,26 +195,36 @@ async function pick(id) {
     const oc = d.origin_country || [], anim = g.some(x => x.name === 'Animation');
     const type = tv ? (oc.includes('KR') ? 'kdrama' : anim && oc.includes('JP') ? 'anime' : 'series')
       : (anim && d.original_language === 'ja' ? 'anime' : 'movie');
-    const v = +(d.vote_average || 0).toFixed(1);
-    cur.tmdb = d.id;
-    if (tv) {
-      cur.seasonEps = {};
-      (d.seasons || []).filter(s => s.season_number > 0).forEach(s => cur.seasonEps[s.season_number] = s.episode_count);
+    const v = +(d.vote_average || 0).toFixed(1), did = (tv ? 1e8 : 0) + d.id;
+    const ex = await db.collection('titles').doc(String(did)).get();
+    if (ex.exists) loadDoc(did, ex.data(), d.id);
+    else {
+      cur = { tmdb: d.id, episodes: {} };
+      meta({
+        title: tv ? d.name : d.title, year: +((tv ? d.first_air_date : d.release_date) || '').slice(0, 4) || '',
+        type, poster: d.poster_path, back: d.backdrop_path, overview: d.overview, genre: mapG(g), tmdb: v, rating: v
+      });
+      nextEp(); epLoad(); epList();
+      $('#exNote').textContent = tv ? 'New series. Add the first episode below.' : '';
     }
-    meta({
-      title: tv ? d.name : d.title, year: +((tv ? d.first_air_date : d.release_date) || '').slice(0, 4) || '',
-      type, poster: d.poster_path, back: d.backdrop_path, overview: d.overview, genre: mapG(g), tmdb: v, rating: v,
-      seasons: tv ? Object.keys(cur.seasonEps).length || d.number_of_seasons : '', eps: tv ? d.number_of_episodes : ''
-    });
-    seasonOpts(); epLoad(); $('#res').innerHTML = ''; msg('Loaded from TMDB. Add subtitle links, then save.');
+    $('#res').innerHTML = '';
+    msg(ex.exists ? 'Already on the site – loaded.' : 'Loaded from TMDB. Add the link, then save.');
   } catch (err) { msg(err.message, true); }
+}
+
+// load an existing site title into the form (keeps its episodes, so new ones are added on top)
+function loadDoc(id, x, tmdb) {
+  cur = { id: String(id), tmdb: x.tmdbId || tmdb, episodes: x.episodes || {}, siUrl: x.siUrl, enUrl: x.enUrl };
+  meta(x); $('#f_si').value = x.siUrl || ''; $('#f_en').value = x.enUrl || '';
+  nextEp(); epLoad(); epList();
+  $('#exNote').textContent = mode === 'tv' ? `Already on the site with ${Object.keys(cur.episodes).length} episode(s). Add the next one below.` : '';
 }
 
 function meta(x) {
   const set = (k, v) => $('#f_' + k).value = v ?? '';
   set('title', x.title); set('year', x.year); set('type', x.type || 'movie'); set('poster', x.poster); set('back', x.back);
   set('tag', x.tagline); set('over', x.overview); set('gen', (x.genre || []).join(', '));
-  set('imdb', x.rating); set('tmdb', x.tmdb); set('seasons', x.seasons); set('eps', x.eps);
+  set('imdb', x.rating); set('tmdb', x.tmdb);
   prev();
 }
 function prev() {
@@ -222,35 +234,33 @@ function prev() {
 }
 $('#f_poster').addEventListener('input', prev);
 
-/* ---------- Episodes (TV) ---------- */
-function seasonOpts() {
-  const n = +$('#f_seasons').value || 1, s = $('#e_s'), old = s.value;
-  s.innerHTML = Array.from({ length: n }, (_, i) => `<option>${i + 1}</option>`).join('');
-  if (old && +old <= n) s.value = old;
+/* ---------- Episodes (TV): one at a time, added on top of what is already saved ---------- */
+function nextEp() {
+  const k = Object.keys(cur.episodes).map(x => x.split('-').map(Number));
+  if (!k.length) { $('#e_s').value = 1; $('#e_e').value = 1; return; }
+  const s = Math.max(...k.map(x => x[0])), e = Math.max(...k.filter(x => x[0] === s).map(x => x[1]));
+  $('#e_s').value = s; $('#e_e').value = e + 1;
 }
-$('#f_seasons').addEventListener('change', seasonOpts);
 function epLoad() {
-  const e = cur.episodes[$('#e_s').value + '-' + $('#e_e').value] || {};
-  $('#e_si').value = e.si || ''; $('#e_en').value = e.en || '';
+  const x = cur.episodes[+$('#e_s').value + '-' + +$('#e_e').value] || {};
+  $('#e_si').value = x.si || ''; $('#e_en').value = x.en || '';
 }
-$('#e_s').addEventListener('change', epLoad); $('#e_e').addEventListener('input', epLoad);
-$('#e_add').onclick = () => {
-  const k = $('#e_s').value + '-' + $('#e_e').value, si = $('#e_si').value.trim(), en = $('#e_en').value.trim();
-  if (!si && !en) delete cur.episodes[k]; else cur.episodes[k] = { si, en };
-  epList();
-  $('#e_e').value = +$('#e_e').value + 1; epLoad(); $('#e_si').focus();
-};
+['e_s', 'e_e'].forEach(i => $('#' + i).addEventListener('input', epLoad));
+function commitEp() {
+  const s = +$('#e_s').value, e = +$('#e_e').value, si = $('#e_si').value.trim(), en = $('#e_en').value.trim();
+  if (!si && !en) return false;
+  if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
+  cur.episodes[s + '-' + e] = { si, en }; return true;
+}
 function epList() {
   const ks = Object.keys(cur.episodes).sort((a, b) => { const [s1, e1] = a.split('-'), [s2, e2] = b.split('-'); return s1 - s2 || e1 - e2; });
-  $('#e_list').innerHTML = ks.map(k => {
-    const [s, e] = k.split('-'), x = cur.episodes[k];
-    return `<div class="it" style="cursor:default"><span>S${s} · E${e}<small>${x.si ? 'SI ✓' : 'SI –'} &nbsp; ${x.en ? 'EN ✓' : 'EN –'}</small></span><span class="b"><button type="button" class="g" data-edit="${k}">Edit</button><button type="button" class="d" data-del="${k}">×</button></span></div>`;
-  }).join('');
+  $('#e_list').innerHTML = ks.length ? '<h3>On the site</h3>' + ks.map(k => { const [s, e] = k.split('-'), x = cur.episodes[k];
+    return `<span class="chip"><button type="button" data-go="${k}">S${s}E${e}${x.si ? '' : ' (no SI)'}</button><button type="button" data-rm="${k}" aria-label="Remove S${s}E${e}">×</button></span>`; }).join('') : '';
 }
 $('#e_list').addEventListener('click', e => {
-  const ed = e.target.closest('[data-edit]'), de = e.target.closest('[data-del]');
-  if (ed) { const [s, n] = ed.dataset.edit.split('-'); $('#e_s').value = s; $('#e_e').value = n; epLoad(); }
-  if (de) { delete cur.episodes[de.dataset.del]; epList(); }
+  const go = e.target.closest('[data-go]'), rm = e.target.closest('[data-rm]');
+  if (go) { const [s, n] = go.dataset.go.split('-'); $('#e_s').value = s; $('#e_e').value = n; epLoad(); }
+  if (rm) { delete cur.episodes[rm.dataset.rm]; epList(); msg('Removed. Press Save to apply.'); }
 });
 
 /* ---------- Save ---------- */
@@ -263,25 +273,34 @@ $('#save').onclick = async () => {
     rating: +v('imdb') || 0, tmdb: +v('tmdb') || 0, up: new Date().toISOString().slice(0, 16)
   };
   if (cur.tmdb) o.tmdbId = cur.tmdb;
+  let added = false;
   if (tv) {
-    const seasons = +v('seasons'), eps = +v('eps');
-    if (!seasons || !eps) return msg('Seasons and total episodes are required.', true);
-    const es = Object.values(cur.episodes);
-    Object.assign(o, { seasons, eps, seasonEps: cur.seasonEps, episodes: cur.episodes, si: es.some(x => x.si) ? 1 : 0, en: es.some(x => x.en) ? 1 : 0 });
-  } else {
-    Object.assign(o, { seasons: 0, eps: 0, siUrl: v('si'), enUrl: v('en') });
-    o.si = o.siUrl ? 1 : 0; o.en = o.enUrl ? 1 : 0;
-  }
+    try { added = commitEp(); } catch (err) { return msg(err.message, true); }
+    const ks = Object.keys(cur.episodes), se = {};
+    if (!ks.length) return msg('Add at least one episode link.', true);
+    ks.forEach(k => { const [s, e] = k.split('-').map(Number); se[s] = Math.max(se[s] || 0, e); });
+    const seasons = Math.max(...Object.keys(se).map(Number));
+    for (let i = 1; i <= seasons; i++) se[i] ||= 1;
+    Object.assign(o, { seasons, seasonEps: se, eps: Object.values(se).reduce((a, b) => a + b, 0), episodes: cur.episodes });
+  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: v('si'), enUrl: v('en') });
+  const eps = Object.values(cur.episodes || {});
+  o.si = o.siUrl || (tv && cur.siUrl) || eps.some(x => x.si) ? 1 : 0;
+  o.en = o.enUrl || (tv && cur.enUrl) || eps.some(x => x.en) ? 1 : 0;
   // stable ids: movie = TMDB id, TV = 100000000 + TMDB id (so they never clash); manual = timestamp
   const id = cur.id || (cur.tmdb ? (tv ? 1e8 : 0) + cur.tmdb : Date.now());
   const btn = $('#save'); btn.disabled = true; msg('Saving…');
   try {
     const ref = db.collection('titles').doc(String(id)), snap = await ref.get();
     if (!snap.exists) { o.created = ts(); o.dl = 0; }
-    await ref.set(o, { merge: true });
+    if (snap.exists) await ref.update(o); else await ref.set(o);
     db.collection('activity').add({ a: snap.exists ? 'update' : 'add', title: o.title, t: ts() }).catch(() => {});
-    msg(snap.exists ? `Updated “${o.title}”.` : `Added “${o.title}”.`);
-    cur.id = id;
+    cur.id = String(id);
+    if (tv && added) {
+      const n = +$('#e_e').value;
+      msg(`Saved S${$('#e_s').value}E${n} of “${o.title}”. Add the next episode, or search another series.`);
+      $('#e_e').value = n + 1; epLoad(); epList();
+      $('#exNote').textContent = `On the site: ${Object.keys(cur.episodes).length} episode(s).`;
+    } else msg(snap.exists ? `Updated “${o.title}”.` : `Added “${o.title}”.`);
   } catch (err) { msg(err.message, true); }
   btn.disabled = false;
 };
@@ -309,9 +328,7 @@ $('#ml').addEventListener('click', async e => {
   if (ed) {
     const x = all.find(i => i.id === ed.dataset.e); if (!x) return;
     setMode(x.seasons > 0 ? 'tv' : 'movie');
-    cur = { id: x.id, tmdb: x.tmdbId, episodes: x.episodes || {}, seasonEps: x.seasonEps || {} };
-    meta(x); $('#f_si').value = x.siUrl || ''; $('#f_en').value = x.enUrl || '';
-    seasonOpts(); epLoad(); epList(); msg(`Editing “${x.title}”.`); scrollTo(0, 0);
+    loadDoc(x.id, x); msg(`Editing “${x.title}”.`); scrollTo(0, 0);
   }
   if (de) {
     const x = all.find(i => i.id === de.dataset.x);

@@ -222,6 +222,13 @@ document.addEventListener('click', e => {
   if (ep && !ep.disabled) return epAction(ep.dataset.ep);
   const eg = t.closest('[data-epgo]');
   if (eg) { const [a, b] = eg.dataset.epgo.split('-'); epSet(+a, +b); return closeVc(); }
+  const eo = t.closest('[data-epdl]');
+  if (eo) {
+    const it = find(epsId(curKey)), [k, l] = eo.dataset.epdl.split('|'), u = it && it.episodes && it.episodes[k] && it.episodes[k][l];
+    if (!u) return toast('Subtitle link එකක් නැහැ.');
+    if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
+    window.open(u, '_blank', 'noopener'); return;
+  }
   const dl = t.closest('[data-dl]');
   if (dl) {
     const it = find(detailId(curKey)), s0 = $('#sSel'), si = dl.dataset.dl === 'Sinhala';
@@ -681,7 +688,7 @@ function epAction(a) {
   const s = $('#detail #sSel'), e = $('#detail #eSel');
   if (!s || !e || !epX) return;
   let si = +s.value, ei = +e.value;
-  if (a === 'all') return openEps(si, ei);
+  if (a === 'all') { location.hash = 'episodes-' + epX.id; return; }
   if (a === 'next') { if (ei < epPer(epX, si)) ei++; else if (si < epX.seasons) { si++; ei = 1; } else return; }
   else { if (ei > 1) ei--; else if (si > 1) { si--; ei = epPer(epX, si); } else return; }
   epSet(si, ei);
@@ -736,6 +743,30 @@ ${commentsBox(x)}
   epSync();
 }
 
+/* ---------- All Episodes page (#episodes-<id>): lists only the episodes that have a subtitle ---------- */
+const epsId = k => { const m = /^episodes-(\d+)$/.exec(k), x = m && find(m[1]); return x && isTV(x) ? +m[1] : 0; };
+const pad2 = n => String(n).padStart(2, '0');
+function renderEpisodes(x) {
+  document.title = `${x.title} \u2013 All Episodes | MovieManiaLK Sub`;
+  const bg = x.back ? `${IMG}w1280${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
+  const rel = x.rel === undefined ? 'WEB' : x.rel, by = {};
+  Object.keys(x.episodes || {}).forEach(k => {
+    const [s, e] = k.split('-').map(Number), v = x.episodes[k];
+    if (v && (v.si || v.en)) (by[s] ||= []).push([e, v]);
+  });
+  const body = Object.keys(by).map(Number).sort((a, b) => a - b).map(s => {
+    const l = by[s].sort((a, b) => a[0] - b[0]);
+    return `<div class="eps-sh"><h2>Season ${s}</h2><small>${l.length} Episode${l.length > 1 ? 's' : ''}</small></div>` + l.map(([e, v]) =>
+      `<article class="ec"><div class="ec-top"><h3>Episode ${e}</h3><span class="ec-s">S${pad2(s)} E${pad2(e)}</span></div>
+<p class="ec-t">${e} \u0DC0\u0DB1 \u0D9A\u0DDC\u0da7\u0dc3</p>${rel ? `<p class="ec-rel">${rel}</p>` : ''}
+<div class="ec-act">${v.si ? `<button type="button" class="btn" data-epdl="${s}-${e}|si">Sinhala Subtitle</button>` : ''}${v.en ? `<button type="button" class="btn ghost" data-epdl="${s}-${e}|en">English Subtitle</button>` : ''}</div></article>`).join('');
+  }).join('') || '<p class="dt-none">Episode subtitles තාම add කරලා නැහැ.</p>';
+  $('#eps').innerHTML = `<div class="dt-top"><a class="dt-back" href="#movie-${x.id}" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
+<div class="dt-hero"><div class="dt-bg${x.back ? '' : ' pos'}" style="${bg ? `background-image:url(${bg})` : ''}"></div><div class="dt-shade"></div></div>
+<div class="dt-in"><div class="dt-head"><div class="dt-title"><h1>${fullTitle(x)}</h1><p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
+<p class="dt-syn" style="margin-top:18px">${x.overview}</p>${body}</div>`;
+}
+
 const pos = {};
 let curKey = '', navs = 0, dtObs = null;
 const origTitle = document.title;
@@ -745,15 +776,17 @@ history.scrollRestoration = 'manual';
 function route() {
   const key = location.hash.slice(1), prevKey = curKey;
   pos[prevKey] = window.scrollY;
-  const d = detailId(key), p = profileId(key), isL = !!listDef(key);
-  const fromView = detailId(prevKey) || profileId(prevKey) || !!listDef(prevKey);
+  const d = detailId(key), p = profileId(key), ps = epsId(key), isL = !!listDef(key);
+  const fromView = detailId(prevKey) || profileId(prevKey) || epsId(prevKey) || !!listDef(prevKey);
   const restore = () => requestAnimationFrame(() => window.scrollTo(0, pos[key] ?? 0));
   cancelAnimationFrame(simRaf);
   if (dtObs) { dtObs.disconnect(); dtObs = null; }
   document.body.classList.toggle('is-list', isL);
   document.body.classList.toggle('is-detail', !!d);
   document.body.classList.toggle('is-profile', !!p);
+  document.body.classList.toggle('is-eps', !!ps);
   if (d) { renderDetail(find(d)); window.scrollTo(0, 0); }
+  else if (ps) { renderEpisodes(find(ps)); window.scrollTo(0, 0); }
   else if (p) { renderProfile(CONTRIBUTORS[p]); window.scrollTo(0, 0); }
   else {
     document.title = origTitle;
