@@ -87,6 +87,7 @@ summary{cursor:pointer;font-weight:600}
       <div id="mvBox">
         <label>Sinhala .srt link<input id="f_si" type="url" placeholder="https://…"></label>
         <label>English .srt link<input id="f_en" type="url" placeholder="https://…"></label>
+        <div id="mvVc"></div>
       </div>
 
       <div id="tvBox" hidden>
@@ -98,6 +99,7 @@ summary{cursor:pointer;font-weight:600}
         </div>
         <label>Sinhala .srt link<input id="e_si" type="url" placeholder="https://…"></label>
         <label>English .srt link <small>(optional)</small><input id="e_en" type="url" placeholder="https://…"></label>
+        <div id="tvVc"></div>
         <button type="button" class="g" id="e_add" style="margin-top:10px;width:100%">+ Add episode</button>
         <div id="e_list"></div>
       </div>
@@ -133,6 +135,12 @@ const tm = (p, q = {}) => fetch(`${TM}${p}?${new URLSearchParams({ api_key: TMDB
 const GM = { 'Science Fiction': ['Sci-Fi'], 'Sci-Fi & Fantasy': ['Sci-Fi', 'Fantasy'], 'Action & Adventure': ['Action', 'Adventure'], 'War & Politics': ['War'], Kids: ['Family'], Soap: ['Drama'], Talk: [], News: [], Reality: [] };
 const mapG = a => [...new Set(a.flatMap(g => GM[g.name] || [g.name]))];
 
+const Q = ['480', '720', '1080'];
+const vcHtml = p => [['tg', 'Telegram Bot'], ['dd', 'Direct Download']].map(([k, n]) => `<h3>${n} links <small style="color:var(--mu)">(optional)</small></h3>` +
+  Q.map(q => `<label>${q}p<input id="${p}_${k}${q}" type="url" placeholder="https://…"></label>`).join('')).join('');
+$('#mvVc').innerHTML = vcHtml('m'); $('#tvVc').innerHTML = vcHtml('e');
+const rd = (p, k) => Object.fromEntries(Q.map(q => [q, $(`#${p}_${k}${q}`).value.trim()]));
+const wr = (p, k, o) => Q.forEach(q => $(`#${p}_${k}${q}`).value = (typeof o === 'string' ? o : (o || {})[q]) || '');
 let mode = 'movie', cur = { episodes: {}, seasonEps: {} };
 const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = 'msg' + (err ? ' e' : ''); if (t) m.scrollIntoView({ block: 'nearest' }); };
 
@@ -212,7 +220,7 @@ async function pick(id) {
 // load an existing site title into the form (keeps its episodes, so new ones are added on top)
 function loadDoc(id, x, tmdb) {
   cur = { id: String(id), tmdb: x.tmdbId || tmdb, episodes: x.episodes || {}, siUrl: x.siUrl, enUrl: x.enUrl };
-  meta(x); $('#f_si').value = x.siUrl || ''; $('#f_en').value = x.enUrl || '';
+  meta(x); $('#f_si').value = x.siUrl || ''; $('#f_en').value = x.enUrl || ''; wr('m', 'tg', x.tgBot); wr('m', 'dd', x.direct);
   nextEp(); epLoad(); epList();
   $('#exNote').textContent = mode === 'tv' ? `Already on the site with ${Object.keys(cur.episodes).length} episode(s). Add the next one below.` : '';
 }
@@ -241,18 +249,20 @@ function nextEp() {
 function epLoad() {
   const x = cur.episodes[+$('#e_s').value + '-' + +$('#e_e').value] || {};
   $('#e_si').value = x.si || ''; $('#e_en').value = x.en || '';
+  wr('e', 'tg', x.tgBot); wr('e', 'dd', x.direct);
 }
 ['e_s', 'e_e'].forEach(i => $('#' + i).addEventListener('input', epLoad));
 function commitEp() {
   const s = +$('#e_s').value, e = +$('#e_e').value, si = $('#e_si').value.trim(), en = $('#e_en').value.trim();
-  if (!si && !en) return false;
+  const tgBot = rd('e', 'tg'), direct = rd('e', 'dd'), has = [...Object.values(tgBot), ...Object.values(direct)].some(Boolean);
+  if (!si && !en && !has) return false;
   if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
-  cur.episodes[s + '-' + e] = { si, en }; return true;
+  cur.episodes[s + '-' + e] = { si, en, tgBot, direct }; return true;
 }
 $('#e_add').onclick = () => {
   try {
     const n = +$('#e_e').value, sn = $('#e_s').value;
-    if (!commitEp()) return msg('Sinhala හෝ English link එකක් දාන්න.', true);
+    if (!commitEp()) return msg('Subtitle හෝ video link එකක් දාන්න.', true);
     $('#e_e').value = n + 1; epLoad(); epList();
     msg(`S${sn}E${n} added to the list. Add more, then press Save to site.`);
   } catch (err) { msg(err.message, true); }
@@ -288,7 +298,7 @@ async function doSave() {
     const seasons = Math.max(...Object.keys(se).map(Number));
     for (let i = 1; i <= seasons; i++) se[i] ||= 1;
     Object.assign(o, { seasons, seasonEps: se, eps: Object.values(se).reduce((a, b) => a + b, 0), episodes: cur.episodes });
-  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: v('si'), enUrl: v('en') });
+  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: v('si'), enUrl: v('en'), tgBot: rd('m', 'tg'), direct: rd('m', 'dd') });
   const eps = Object.values(cur.episodes || {});
   o.si = o.siUrl || (tv && cur.siUrl) || eps.some(x => x.si) ? 1 : 0;
   o.en = o.enUrl || (tv && cur.enUrl) || eps.some(x => x.en) ? 1 : 0;

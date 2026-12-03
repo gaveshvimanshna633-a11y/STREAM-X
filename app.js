@@ -631,7 +631,14 @@ let vcItem = null;
 const vcSize = (x, k, q) => { const z = x.sizes; return z && (z[k] && typeof z[k] === 'object' ? z[k][q] : z[q]) || ''; };
 const vcEnc = (x, k, q) => { const z = x.encode; return z && (z[k] && typeof z[k] === 'object' ? z[k][q] : z[q]) || ''; };
 const vcUrl = (x, k, q) => { const v = x[VC[k].key]; return v && typeof v === 'object' ? v[q] : v; };
-function videoCopy(x) {
+// TV: each episode can carry its own tgBot / direct links; an episode without links shows "Unavailable"
+function vcEff(x, si, ei) {
+  if (!(x.episodes && Object.keys(x.episodes).length)) return x;
+  const e = x.episodes[si + '-' + ei] || {};
+  return { ...x, tgBot: e.tgBot || '', direct: e.direct || '', sizes: e.sizes || x.sizes, encode: e.encode || x.encode };
+}
+function videoCopy(x0, si = 1, ei = 1) {
+  const x = vcEff(x0, si, ei);
   vcItem = x;
   const row = k => {
     const on = VC[k].q.some(q => vcUrl(x, k, q) !== '');
@@ -676,6 +683,7 @@ function epSync() {
   const si = +s.value, ei = +e.value, p = $('#epPrev'), n = $('#epNext'), c = $('#epCur');
   if (p) p.disabled = si === 1 && ei === 1;
   if (n) n.disabled = si === epX.seasons && ei === epPer(epX, si);
+  const w = $('#detail .vc'); if (w && epX.si) w.outerHTML = videoCopy(epX, si, ei);
   if (c) c.innerHTML = `Season ${si} &middot; Episode ${ei}${epX.episodes && Object.keys(epX.episodes).length && !epHas(epX, si, ei) ? ' <small>(subtitle එකක් තාම නැහැ)</small>' : ''}`;
 }
 function epSet(si, ei) {
