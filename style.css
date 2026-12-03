@@ -544,13 +544,25 @@ body.is-profile main>section:not(#profile){display:none}
 body.is-eps #eps{display:block}
 body.is-eps main>section:not(#eps){display:none}
 .wrap#eps{max-width:none;padding:0}
-.eps-sh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:32px 0 14px}
-.eps-sh h2{font-size:1.5rem;font-weight:800}.eps-sh small{color:var(--mu);font-weight:600}
-.ec{background:#18181b;border:1px solid var(--ln);border-radius:22px;padding:20px;margin-bottom:16px}
-.ec-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.ec-top h3{font-size:1.3rem;font-weight:800}
-.ec-s{padding:5px 14px;border-radius:50px;background:#27272a;border:1px solid var(--ln);font-size:.85rem;font-weight:600;white-space:nowrap}
-.ec-t{margin-top:10px;font-weight:700;font-size:1.05rem}
-.ec-rel{margin-top:12px;padding:12px 16px;border-radius:14px;background:#0f0f10;color:var(--mu)}
-.ec-act{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--ln)}
-.ec-act .btn{flex:1;min-width:140px;text-align:center}
+.eps-sh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:30px 0 14px}
+.eps-sh h2{font-size:1.9rem;font-weight:800}
+.eps-sh small{color:var(--mu);font-weight:600;border-left:3px solid var(--red);padding-left:10px}
+.ec{position:relative;overflow:hidden;border-radius:26px;padding:22px 18px 18px;margin-bottom:18px;border:1px solid rgba(229,9,37,.5);
+  background:linear-gradient(90deg,#120a0c 30%,rgba(18,10,12,0) 80%) no-repeat 0 0/100% 100%,var(--img,none) no-repeat right center/72% 100%,#120a0c;
+  box-shadow:0 0 26px rgba(229,9,37,.18),inset 0 0 30px rgba(229,9,37,.08)}
+.ec-s{position:absolute;top:18px;right:18px;padding:7px 16px;border-radius:50px;background:rgba(30,30,34,.75);border:1px solid var(--ln);font-size:.9rem;font-weight:600;backdrop-filter:blur(6px)}
+.ec-body{min-height:118px}
+.ec-body h3{font-size:1.7rem;font-weight:800;line-height:1.2}
+.ec-t{margin-top:6px;font-weight:800;font-size:1.45rem;line-height:1.25}
+.ec-m{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--mu)}
+.ec-m svg:first-child{color:var(--red)}
+.ec-m i{width:1px;height:18px;background:var(--mu)}
+.ec-act{position:relative;display:flex;gap:10px;margin-top:6px}
+.ec-act .btn{flex:1;text-align:center;border-radius:50px;padding:15px 12px;font-weight:700;font-size:1.05rem}
+
+/* ===== Image watermark: www.Sub.moviemanialk.com (top + bottom strip, like subwave) ===== */
+:root{--wm-img:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='16'%3E%3Ctext x='0' y='12' font-family='Arial,sans-serif' font-size='11' font-weight='700' fill='white' fill-opacity='.82' stroke='black' stroke-opacity='.4' stroke-width='.6'%3Ewww.Sub.moviemanialk.com%3C/text%3E%3C/svg%3E")}
+.poster::after,.rc-img::after,.dt-hero::after,.ec::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+  background-image:var(--wm-img),var(--wm-img);background-repeat:repeat-x;background-position:left top 4px,left bottom 4px;background-size:var(--wm-w,170px) auto}
+.poster::after{--wm-w:104px}
+.ec::after{inset:0 0 0 28%;--wm-w:150px}

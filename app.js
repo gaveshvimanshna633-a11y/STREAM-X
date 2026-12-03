@@ -184,17 +184,25 @@ ${tv ? `<div class="sel"><label>Season<select id="sSel">${opts(x.seasons)}</sele
 }
 
 /* ---------- Events ---------- */
+// in-app links (#movie-12, #all-movies, #top ...) become clean URLs / SPA navigation
+document.addEventListener('click', e => {
+  const l = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!l || l.hasAttribute('data-back') || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  const key = l.getAttribute('href').slice(1), home = !keyNow().length || !location.pathname.replace(/\/|index\.html/g, '');
+  if (isPageKey(key) || !home) { e.preventDefault(); nav(key); }
+});
+
 document.addEventListener('click', e => {
   const t = e.target;
   const open = t.closest('[data-open]');
-  if (open) { closeSearch(); location.hash = 'movie-' + open.dataset.open; return; }
+  if (open) { closeSearch(); nav('movie-' + open.dataset.open); return; }
   const cl = t.closest('[data-clear]');
   if (cl) return $(cl.closest('#so') ? '#sqClear' : '#clearQ').click();
   const fill = t.closest('[data-fill]');
   if (fill) { sq.value = fill.dataset.fill; return paintOverlay(); }
   if (t.closest('[data-goreq]')) closeSearch();
   const bk = t.closest('[data-back]');
-  if (bk) { e.preventDefault(); return navs > 1 ? history.back() : (location.hash = 'top'); }
+  if (bk) { e.preventDefault(); return navs > 1 ? history.back() : nav('top'); }
   const tab = t.closest('[data-tab]');
   if (tab) {
     const box = tab.closest('#dtHow');
@@ -226,8 +234,7 @@ document.addEventListener('click', e => {
   if (eo) {
     const it = find(epsId(curKey));
     if (!it) return;
-    pendingEp = eo.dataset.epdl.split('|')[0].split('-').map(Number);
-    location.hash = 'movie-' + it.id; return;
+    nav('movie-' + it.id, eo.dataset.epdl.split('|')[0].split('-').map(Number)); return;
   }
   const dl = t.closest('[data-dl]');
   if (dl) {
@@ -418,7 +425,7 @@ function selectGenre(i) {
   gSel = i === 0 ? '' : name;
   const key = i === 0 ? 'all-genres' : 'genre-' + gSlug(name);
   listKey = key; curKey = key; listPage = 1;
-  try { history.replaceState(null, '', '#' + key); } catch { /* sandboxed */ }
+  try { history.replaceState(null, '', pathFor(key)); } catch { /* sandboxed */ }
   paintDd();
   paintGenreResults(true);
 }
@@ -694,6 +701,7 @@ function epSync() {
   const si = +s.value, ei = +e.value, p = $('#epPrev'), n = $('#epNext'), c = $('#epCur');
   if (p) p.disabled = si === 1 && ei === 1;
   if (n) n.disabled = si === epX.seasons && ei === epPer(epX, si);
+  if (isTV(epX) && /^movie-/.test(keyNow())) { const u = pathFor('movie-' + epX.id, [si, ei]); if (u !== location.pathname + location.search) { history.replaceState(null, '', u); lastHref = location.href; } }
   const w = $('#detail .vc'); if (w && epX.si) w.outerHTML = videoCopy(epX, si, ei);
   if (c) c.innerHTML = `Season ${si} &middot; Episode ${ei}${epX.episodes && Object.keys(epX.episodes).length && !epHas(epX, si, ei) ? ' <small>(subtitle එකක් තාම නැහැ)</small>' : ''}`;
 }
@@ -707,7 +715,7 @@ function epAction(a) {
   const s = $('#detail #sSel'), e = $('#detail #eSel');
   if (!s || !e || !epX) return;
   let si = +s.value, ei = +e.value;
-  if (a === 'all') { location.hash = 'episodes-' + epX.id; return; }
+  if (a === 'all') { if (hasEps(epX)) nav('episodes-' + epX.id); else openEps(si, ei); return; }
   if (a === 'next') { if (ei < epPer(epX, si)) ei++; else if (si < epX.seasons) { si++; ei = 1; } else return; }
   else { if (ei > 1) ei--; else if (si > 1) { si--; ei = epPer(epX, si); } else return; }
   epSet(si, ei);
@@ -775,12 +783,14 @@ function renderEpisodes(x) {
   });
   const body = Object.keys(by).map(Number).sort((a, b) => a - b).map(s => {
     const l = by[s].sort((a, b) => a[0] - b[0]);
-    return `<div class="eps-sh"><h2>Season ${s}</h2><small>${l.length} Episode${l.length > 1 ? 's' : ''}</small></div>` + l.map(([e, v]) =>
-      `<article class="ec"><div class="ec-top"><h3>Episode ${e}</h3><span class="ec-s">S${pad2(s)} E${pad2(e)}</span></div>
-<p class="ec-t">${e} \u0DC0\u0DB1 \u0D9A\u0DDC\u0da7\u0dc3</p>${rel ? `<p class="ec-rel">${rel}</p>` : ''}
-<div class="ec-act">${v.si ? `<button type="button" class="btn" data-epdl="${s}-${e}|si">Sinhala Subtitle</button>` : ''}${v.en ? `<button type="button" class="btn ghost" data-epdl="${s}-${e}|en">English Subtitle</button>` : ''}</div></article>`).join('');
+    return `<div class="eps-sh"><h2>Season ${s}</h2><small>${l.length} Episode${l.length > 1 ? 's' : ''}</small></div>` + l.map(([e, v]) => {
+      const img = v.still ? `${IMG}w780${v.still}` : x.back ? `${IMG}w780${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
+      return `<article class="ec"${img ? ` style="--img:url(${img})"` : ''}><span class="ec-s">S${pad2(s)} E${pad2(e)}</span>
+<div class="ec-body"><h3>Episode ${e}</h3><p class="ec-t">${e} \u0DC0\u0DB1 \u0D9A\u0DDC\u0da7\u0dc3</p><p class="ec-m"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>${v.runtime ? `<i></i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>~ ${v.runtime} min` : ''}</p></div>
+<div class="ec-act">${v.si ? `<button type="button" class="btn" data-epdl="${s}-${e}|si">Sinhala Subtitle</button>` : ''}${v.en ? `<button type="button" class="btn ghost" data-epdl="${s}-${e}|en">English Subtitle</button>` : ''}</div></article>`;
+    }).join('');
   }).join('') || '<p class="dt-none">Episode subtitles තාම add කරලා නැහැ.</p>';
-  $('#eps').innerHTML = `<div class="dt-top"><a class="dt-back" href="#movie-${x.id}" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
+  $('#eps').innerHTML = `<div class="dt-top"><a class="dt-back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
 <div class="dt-hero"><div class="dt-bg${x.back ? '' : ' pos'}" style="${bg ? `background-image:url(${bg})` : ''}"></div><div class="dt-shade"></div></div>
 <div class="dt-in"><div class="dt-head"><div class="dt-title"><h1>${fullTitle(x)}</h1><p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
 <p class="dt-syn" style="margin-top:18px">${x.overview}</p>${body}</div>`;
@@ -792,8 +802,96 @@ const origTitle = document.title;
 const detailId = k => { const m = /^movie-(\d+)$/.exec(k); return m && find(m[1]) ? +m[1] : 0; };
 history.scrollRestoration = 'manual';
 
+/* ---------- Router: clean URLs ----------
+   /subtitles/clayface-2026                 movie page
+   /subtitles/trinity-2026                  TV series -> all episodes page
+   /subtitles/trinity-2026?season=1&episode=7   one episode (download page)
+   /profile/<id>  /genre/<slug>  /all-movies  /all-series  /all-kdrama  /all-genres
+   Section anchors on the home page (#top, #latest, #request ...) stay as normal hash links.
+   Old /movie/12, /episodes/12 and #movie-12 links still work and are rewritten to the new URL. */
+const slugOf = x => gSlug(x.title) + '-' + x.year;
+const bySlug = s => ITEMS.find(i => slugOf(i) === s);
+const hasEps = x => !!(x.episodes && Object.keys(x.episodes).length);
+const qEp = () => { const q = new URLSearchParams(location.search), s = +q.get('season'), e = +q.get('episode'); return s > 0 && e > 0 ? [s, e] : null; };
+const isPageKey = k => /^(movie|episodes|profile)-[^/]+$/.test(k) || !!listDef(k);
+const pathFor = (k, ep) => {
+  const m = /^(movie|episodes)-(\d+)$/.exec(k), x = m && find(m[2]);
+  if (x) return `/subtitles/${slugOf(x)}${m[1] === 'movie' && ep ? `?season=${ep[0]}&episode=${ep[1]}` : ''}`;
+  const g = /^(profile|genre)-(.+)$/.exec(k);
+  return g ? `/${g[1]}/${g[2]}` : '/' + k;
+};
+const keyNow = () => {
+  const p = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '');
+  if (!p) return location.hash.slice(1);
+  let m = /^subtitles\/([^/]+)$/.exec(p);
+  if (m) {
+    const x = bySlug(m[1]);
+    if (!x) return 'subtitles-' + m[1];
+    return isTV(x) && hasEps(x) && !qEp() ? 'episodes-' + x.id : 'movie-' + x.id;
+  }
+  m = /^(movie|episodes|profile|genre)\/(.+)$/.exec(p);
+  return m ? m[1] + '-' + m[2] : p;
+};
+function nav(key, ep) {
+  const url = isPageKey(key) ? pathFor(key, ep) : '/' + (key ? '#' + key : '');
+  if (url === location.pathname + location.search + location.hash) return;
+  history.pushState(null, '', url); go();
+}
+let lastHref = '';
+function go() { if (location.href === lastHref) return; lastHref = location.href; route(); }
+
+/* ---------- SEO: per-page title, description, canonical, Open Graph and JSON-LD ---------- */
+function metaTag(k, v, prop = 'name') {
+  let m = document.head.querySelector(`meta[${prop}="${k}"]`);
+  if (!m) { m = document.createElement('meta'); m.setAttribute(prop, k); document.head.appendChild(m); }
+  m.content = v;
+}
+function seo(x, kind, key) {
+  const SITE = 'MovieManiaLK Sub', home = 'Sinhala subtitles for movies, TV series, K-Drama and anime.';
+  let title = origTitle, desc = home, path = location.pathname + location.search, img = '', type = 'website', ld = null;
+  if (x) {
+    const tv = isTV(x), name = `${x.title} (${x.year})`, ep = qEp();
+    const ov = (x.overview || '').replace(/\s+/g, ' ').slice(0, 150);
+    img = x.back ? `${IMG}w1280${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
+    type = tv ? 'video.tv_show' : 'video.movie';
+    if (kind === 'eps') {
+      title = `${name} All Episodes Sinhala Subtitles | ${SITE}`;
+      desc = `${name} \u0DC3\u0DD2\u0D82\u0DC4\u0DBD \u0D8B\u0DB4\u0DC3\u0DD2\u0DBB\u0DD0\u0DC3\u0DD2 \u2013 download Sinhala subtitles for every episode. ${ov}`;
+      path = pathFor('episodes-' + x.id);
+    } else {
+      title = `${name}${tv && ep ? ` S${pad2(ep[0])}E${pad2(ep[1])}` : ''} Sinhala Subtitles | ${SITE}`;
+      desc = `Download ${name}${tv && ep ? ` Season ${ep[0]} Episode ${ep[1]}` : ''} Sinhala subtitles (\u0DC3\u0DD2\u0D82\u0DC4\u0DBD \u0D8B\u0DB4\u0DC3\u0DD2\u0DBB\u0DD0\u0DC3\u0DD2). ${ov}`;
+      path = pathFor('movie-' + x.id, tv ? ep : null);
+    }
+    ld = { '@context': 'https://schema.org', '@type': tv ? 'TVSeries' : 'Movie', name: x.title, datePublished: String(x.year),
+      description: x.overview || undefined, image: img || undefined, genre: x.genre, url: location.origin + path };
+  } else if (kind === 'list') {
+    title = `${listDef(key)[0]} Sinhala Subtitles | ${SITE}`; path = pathFor(key);
+  } else if (kind === 'profile') {
+    title = document.title; path = location.pathname;
+  } else path = '/';
+  document.title = title;
+  const url = location.origin + path;
+  let c = document.head.querySelector('link[rel="canonical"]');
+  if (!c) { c = document.createElement('link'); c.rel = 'canonical'; document.head.appendChild(c); }
+  c.href = url;
+  metaTag('description', desc);
+  [['og:title', title], ['og:description', desc], ['og:url', url], ['og:type', type], ['og:site_name', SITE], ['og:image', img]].forEach(([k, v]) => metaTag(k, v, 'property'));
+  metaTag('twitter:card', img ? 'summary_large_image' : 'summary'); metaTag('twitter:title', title); metaTag('twitter:description', desc);
+  let s = document.getElementById('ld');
+  if (ld) { if (!s) { s = document.createElement('script'); s.type = 'application/ld+json'; s.id = 'ld'; document.head.appendChild(s); } s.textContent = JSON.stringify(ld); }
+  else if (s) s.remove();
+}
+
 function route() {
-  const key = location.hash.slice(1), prevKey = curKey;
+  const lg = location.hash.slice(1), home = !location.pathname.replace(/\/|index\.html/g, '');
+  let key = home && lg && isPageKey(lg) ? lg : keyNow();
+  const mk = /^movie-(\d+)$/.exec(key), mx = mk && find(mk[1]);
+  if (mx && isTV(mx) && hasEps(mx) && !qEp()) key = 'episodes-' + mx.id;      // a series opens on its episode list
+  const cx = /^(movie|episodes)-(\d+)$/.exec(key);
+  if (cx && find(cx[2])) { const w = pathFor(key, qEp()); if (w !== location.pathname + location.search) history.replaceState(null, '', w); }
+  else if (home && lg && isPageKey(lg)) history.replaceState(null, '', pathFor(lg));
+  const prevKey = curKey;
   pos[prevKey] = window.scrollY;
   const d = detailId(key), p = profileId(key), ps = epsId(key), isL = !!listDef(key);
   const fromView = detailId(prevKey) || profileId(prevKey) || epsId(prevKey) || !!listDef(prevKey);
@@ -805,8 +903,8 @@ function route() {
   document.body.classList.toggle('is-profile', !!p);
   document.body.classList.toggle('is-eps', !!ps);
   if (d) {
-    renderDetail(find(d)); window.scrollTo(0, 0);
-    if (pendingEp && epX && pendingEp[0] <= epX.seasons && $('#detail #sSel')) {
+    pendingEp = qEp(); renderDetail(find(d)); window.scrollTo(0, 0);
+    if (pendingEp && epX && pendingEp[0] <= epX.seasons && pendingEp[1] <= epPer(epX, pendingEp[0]) && $('#detail #sSel')) {
       epSet(pendingEp[0], pendingEp[1]);
       requestAnimationFrame(() => { const c = $('#epCur'); if (c) c.scrollIntoView({ block: 'center' }); });
     }
@@ -825,10 +923,12 @@ function route() {
       else { const t = key && document.getElementById(key); t ? t.scrollIntoView() : window.scrollTo(0, 0); }
     }
   }
+  seo(d ? find(d) : ps ? find(ps) : null, ps ? 'eps' : d ? 'detail' : p ? 'profile' : isL ? 'list' : 'home', key);
   curKey = key; navs++;
 }
-window.addEventListener('hashchange', route);
-route();
+window.addEventListener('popstate', go);
+window.addEventListener('hashchange', go);
+go();
 
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#detail') && (e.target.id === 'sSel' || e.target.id === 'eSel')) epSync(); });
 
