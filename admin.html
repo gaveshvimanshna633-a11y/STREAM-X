@@ -65,19 +65,7 @@ summary{cursor:pointer;font-weight:600}
       <div class="res" id="res"></div>
     </div>
 
-    <div class="card" id="tvBox" hidden>
-      <p id="exNote" style="color:var(--mu);font-size:.85rem;margin:0"></p>
-      <div class="row">
-        <label>Season<input id="e_s" type="number" min="1" value="1"></label>
-        <label>Episode<input id="e_e" type="number" min="1" value="1"></label>
-      </div>
-      <label>Sinhala .srt link<input id="e_si" type="url" placeholder="https://…"></label>
-      <label>English .srt link <small>(optional)</small><input id="e_en" type="url" placeholder="https://…"></label>
-      <div id="e_list"></div>
-    </div>
-
-    <details class="card" id="meta" open>
-      <summary>Title details</summary>
+    <div class="card">
       <div class="pv" id="pv" hidden><img id="pvi" alt=""><small id="pvt" style="color:var(--mu)"></small></div>
       <label>Title<input id="f_title"></label>
       <div class="row">
@@ -101,10 +89,20 @@ summary{cursor:pointer;font-weight:600}
         <label>English .srt link<input id="f_en" type="url" placeholder="https://…"></label>
       </div>
 
-    </details>
+      <div id="tvBox" hidden>
+        <h3>Episode</h3>
+        <p id="exNote" style="color:var(--mu);font-size:.85rem;margin:0"></p>
+        <div class="row">
+          <label>Season<input id="e_s" type="number" min="1" value="1"></label>
+          <label>Episode<input id="e_e" type="number" min="1" value="1"></label>
+        </div>
+        <label>Sinhala .srt link<input id="e_si" type="url" placeholder="https://…"></label>
+        <label>English .srt link <small>(optional)</small><input id="e_en" type="url" placeholder="https://…"></label>
+        <button type="button" class="g" id="e_add" style="margin-top:10px;width:100%">+ Add episode</button>
+        <div id="e_list"></div>
+      </div>
 
-    <div class="card">
-      <button id="save" style="width:100%">Save to site</button>
+      <button id="save" style="margin-top:18px;width:100%">Save to site</button>
       <p class="msg" id="msg" role="status"></p>
     </div>
   </div>
@@ -136,7 +134,7 @@ const GM = { 'Science Fiction': ['Sci-Fi'], 'Sci-Fi & Fantasy': ['Sci-Fi', 'Fant
 const mapG = a => [...new Set(a.flatMap(g => GM[g.name] || [g.name]))];
 
 let mode = 'movie', cur = { episodes: {}, seasonEps: {} };
-const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = 'msg' + (err ? ' e' : ''); };
+const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = 'msg' + (err ? ' e' : ''); if (t) m.scrollIntoView({ block: 'nearest' }); };
 
 /* ---------- Auth ---------- */
 $('#login').addEventListener('submit', e => {
@@ -156,8 +154,7 @@ function setMode(m) {
   const manage = m === 'manage';
   $('#formView').hidden = manage; $('#manageView').hidden = !manage;
   if (manage) return loadList();
-  $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv'; $('#meta').open = m !== 'tv';
-  $('#save').textContent = m === 'tv' ? 'Save episode to site' : 'Save to site';
+  $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv';
   reset();
 }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
@@ -252,6 +249,14 @@ function commitEp() {
   if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
   cur.episodes[s + '-' + e] = { si, en }; return true;
 }
+$('#e_add').onclick = () => {
+  try {
+    const n = +$('#e_e').value, sn = $('#e_s').value;
+    if (!commitEp()) return msg('Sinhala හෝ English link එකක් දාන්න.', true);
+    $('#e_e').value = n + 1; epLoad(); epList();
+    msg(`S${sn}E${n} added to the list. Add more, then press Save to site.`);
+  } catch (err) { msg(err.message, true); }
+};
 function epList() {
   const ks = Object.keys(cur.episodes).sort((a, b) => { const [s1, e1] = a.split('-'), [s2, e2] = b.split('-'); return s1 - s2 || e1 - e2; });
   $('#e_list').innerHTML = ks.length ? '<h3>On the site</h3>' + ks.map(k => { const [s, e] = k.split('-'), x = cur.episodes[k];
@@ -264,7 +269,8 @@ $('#e_list').addEventListener('click', e => {
 });
 
 /* ---------- Save ---------- */
-$('#save').onclick = async () => {
+$('#save').onclick = () => doSave().catch(err => { $('#save').disabled = false; msg(`${err.code || 'Error'}: ${err.message}`, true); });
+async function doSave() {
   const tv = mode === 'tv', v = id => $('#f_' + id).value.trim();
   if (!v('title') || !v('year')) return msg('Title and year are required.', true);
   const o = {
@@ -295,15 +301,14 @@ $('#save').onclick = async () => {
     if (snap.exists) await ref.update(o); else await ref.set(o);
     db.collection('activity').add({ a: snap.exists ? 'update' : 'add', title: o.title, t: ts() }).catch(() => {});
     cur.id = String(id);
-    if (tv && added) {
-      const n = +$('#e_e').value;
-      msg(`Saved S${$('#e_s').value}E${n} of “${o.title}”. Add the next episode, or search another series.`);
-      $('#e_e').value = n + 1; epLoad(); epList();
-      $('#exNote').textContent = `On the site: ${Object.keys(cur.episodes).length} episode(s).`;
+    if (tv) {
+      const n = Object.keys(cur.episodes).length;
+      nextEp(); epLoad(); epList(); $('#exNote').textContent = `On the site: ${n} episode(s).`;
+      msg(`Saved “${o.title}” – ${n} episode(s) on the site. Add the next episode, or search another series.`);
     } else msg(snap.exists ? `Updated “${o.title}”.` : `Added “${o.title}”.`);
-  } catch (err) { msg(err.message, true); }
+  } catch (err) { msg(`${err.code || 'Error'}: ${err.message}`, true); }
   btn.disabled = false;
-};
+}
 
 /* ---------- Manage ---------- */
 let all = [];
