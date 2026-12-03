@@ -224,10 +224,10 @@ document.addEventListener('click', e => {
   if (eg) { const [a, b] = eg.dataset.epgo.split('-'); epSet(+a, +b); return closeVc(); }
   const eo = t.closest('[data-epdl]');
   if (eo) {
-    const it = find(epsId(curKey)), [k, l] = eo.dataset.epdl.split('|'), u = it && it.episodes && it.episodes[k] && it.episodes[k][l];
-    if (!u) return toast('Subtitle link එකක් නැහැ.');
-    if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
-    window.open(u, '_blank', 'noopener'); return;
+    const it = find(epsId(curKey));
+    if (!it) return;
+    pendingEp = eo.dataset.epdl.split('|')[0].split('-').map(Number);
+    location.hash = 'movie-' + it.id; return;
   }
   const dl = t.closest('[data-dl]');
   if (dl) {
@@ -662,7 +662,7 @@ function openVc(k) {
 }
 
 /* ---------- TV episode navigation: All Episodes / Previous / Next ---------- */
-let epX = null;
+let epX = null, pendingEp = null;
 const epPer = (x, sn) => { const c = x.seasonEps && +x.seasonEps[sn]; return c > 0 ? c : Math.max(1, Math.round(x.eps / x.seasons)); };
 const epHas = (x, sn, en) => { const e = x.episodes && x.episodes[sn + '-' + en]; return !!(e && (e.si || e.en)); };
 function epNav(x) {
@@ -785,7 +785,14 @@ function route() {
   document.body.classList.toggle('is-detail', !!d);
   document.body.classList.toggle('is-profile', !!p);
   document.body.classList.toggle('is-eps', !!ps);
-  if (d) { renderDetail(find(d)); window.scrollTo(0, 0); }
+  if (d) {
+    renderDetail(find(d)); window.scrollTo(0, 0);
+    if (pendingEp && epX && pendingEp[0] <= epX.seasons && $('#detail #sSel')) {
+      epSet(pendingEp[0], pendingEp[1]);
+      requestAnimationFrame(() => { const c = $('#epCur'); if (c) c.scrollIntoView({ block: 'center' }); });
+    }
+    pendingEp = null;
+  }
   else if (ps) { renderEpisodes(find(ps)); window.scrollTo(0, 0); }
   else if (p) { renderProfile(CONTRIBUTORS[p]); window.scrollTo(0, 0); }
   else {
