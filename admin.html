@@ -139,7 +139,8 @@ const Q = ['480', '720', '1080'];
 const vcHtml = p => [['tg', 'Telegram Bot'], ['dd', 'Direct Download']].map(([k, n]) => `<h3>${n} links <small style="color:var(--mu)">(optional)</small></h3>` +
   Q.map(q => `<label>${q}p<input id="${p}_${k}${q}" type="url" placeholder="https://…"></label>`).join('')).join('');
 $('#mvVc').innerHTML = vcHtml('m'); $('#tvVc').innerHTML = vcHtml('e');
-const rd = (p, k) => Object.fromEntries(Q.map(q => [q, $(`#${p}_${k}${q}`).value.trim()]));
+const fx = u => u && !/^[a-z][a-z0-9+.-]*:/i.test(u) ? 'https://' + u.replace(/^\/+/, '') : u;
+const rd = (p, k) => Object.fromEntries(Q.map(q => [q, fx($(`#${p}_${k}${q}`).value.trim())]));
 const wr = (p, k, o) => Q.forEach(q => $(`#${p}_${k}${q}`).value = (typeof o === 'string' ? o : (o || {})[q]) || '');
 let mode = 'movie', cur = { episodes: {}, seasonEps: {} };
 const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = 'msg' + (err ? ' e' : ''); if (t) m.scrollIntoView({ block: 'nearest' }); };
@@ -253,7 +254,7 @@ function epLoad() {
 }
 ['e_s', 'e_e'].forEach(i => $('#' + i).addEventListener('input', epLoad));
 function commitEp() {
-  const s = +$('#e_s').value, e = +$('#e_e').value, si = $('#e_si').value.trim(), en = $('#e_en').value.trim();
+  const s = +$('#e_s').value, e = +$('#e_e').value, si = fx($('#e_si').value.trim()), en = fx($('#e_en').value.trim());
   const tgBot = rd('e', 'tg'), direct = rd('e', 'dd'), has = [...Object.values(tgBot), ...Object.values(direct)].some(Boolean);
   if (!si && !en && !has) return false;
   if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
@@ -298,7 +299,7 @@ async function doSave() {
     const seasons = Math.max(...Object.keys(se).map(Number));
     for (let i = 1; i <= seasons; i++) se[i] ||= 1;
     Object.assign(o, { seasons, seasonEps: se, eps: Object.values(se).reduce((a, b) => a + b, 0), episodes: cur.episodes });
-  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: v('si'), enUrl: v('en'), tgBot: rd('m', 'tg'), direct: rd('m', 'dd') });
+  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: fx(v('si')), enUrl: fx(v('en')), tgBot: rd('m', 'tg'), direct: rd('m', 'dd') });
   const eps = Object.values(cur.episodes || {});
   o.si = o.siUrl || (tv && cur.siUrl) || eps.some(x => x.si) ? 1 : 0;
   o.en = o.enUrl || (tv && cur.enUrl) || eps.some(x => x.en) ? 1 : 0;

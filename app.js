@@ -235,7 +235,7 @@ document.addEventListener('click', e => {
     const byEp = !!(it && s0 && it.episodes && Object.keys(it.episodes).length), ep = byEp && it.episodes[s0.value + '-' + $('#eSel').value];
     if (byEp && !(ep && (si ? ep.si : ep.en))) return toast(`S${s0.value} E${$('#eSel').value} සඳහා ${dl.dataset.dl} subtitle එකක් තාම නැහැ.`);
     const u = it && (byEp ? (si ? ep.si : ep.en) : (si ? it.siUrl : it.enUrl));
-    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); window.open(u, '_blank', 'noopener'); return; }
+    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); goUrl(u); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
   }
@@ -623,6 +623,17 @@ const simDup = x => rcard(x).replace('<article class="rc"', '<article class="rc"
    (a single string works for every quality; '' = Unavailable; not set = demo toast) */
 const ICON_DL = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>';
 const ICON_TGO = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11l6 2.5L11 20l3-4 5 3z"/><path d="m9 13.5 12-9.5"/></svg>';
+// make admin-pasted links safe: add https:// if missing, turn Google Drive / Dropbox share links into direct downloads
+const fixUrl = u => {
+  u = String(u || '').trim(); if (!u) return u;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u.replace(/^\/+/, '');
+  const g = /drive\.google\.com\/file\/d\/([^/?#]+)/.exec(u) || /drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([^&#]+)/.exec(u);
+  if (g) return `https://drive.google.com/uc?export=download&id=${g[1]}`;
+  if (/dropbox\.com/.test(u)) return /[?&]dl=/.test(u) ? u.replace(/([?&])dl=0/, '$1dl=1') : u + (u.includes('?') ? '&' : '?') + 'dl=1';
+  return u;
+};
+// opens/downloads a link from a click (an anchor click is not blocked like window.open can be)
+const goUrl = u => { const a = document.createElement('a'); a.href = fixUrl(u); a.target = '_blank'; a.rel = 'noopener'; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
 const VC = {
   tg: { name: 'Telegram Bot', title: 'Telegram Download', icon: ICON_TGO, key: 'tgBot', q: ['480', '720', '1080'] },
   dd: { name: 'Direct Download', title: 'Direct Download', icon: ICON_DL, key: 'direct', q: ['480', '720', '1080'] }
@@ -657,7 +668,7 @@ function openVc(k) {
   const opts = d.q.map(q => {
     const u = vcUrl(x, k, q), off = u === '';
     const tag = off ? 'div' : u ? 'a' : 'button';
-    const at = off ? ' class="vc-opt off"' : u ? ` class="vc-opt" href="${u}" target="_blank" rel="noopener"` : ` type="button" class="vc-opt" data-vcq="${q}"`;
+    const at = off ? ' class="vc-opt off"' : u ? ` class="vc-opt" href="${fixUrl(u)}" target="_blank" rel="noopener"` : ` type="button" class="vc-opt" data-vcq="${q}"`;
     return `<${tag}${at}><span class="vc-i">${d.icon}</span><span class="vc-n">${q}p${[vcSize(x, k, q), vcEnc(x, k, q)].filter(Boolean).length ? `<small>${[vcSize(x, k, q), vcEnc(x, k, q)].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="vc-s${off ? ' off' : ''}">${off ? 'Unavailable' : 'Download'}</span></${tag}>`;
   }).join('');
   const el = document.createElement('div');
