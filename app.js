@@ -491,8 +491,8 @@ const HOW = [
 
 // Subtitle contributors live in contributors.js. Titles are credited with `by: 'id'` (set from the admin panel); the default is nilantha.
 // photo: URL of a circular profile image; leave '' to show the default person icon.
-const CONTRIBUTORS = Object.fromEntries((window.CONTRIBUTOR_LIST || []).map(c => [c.id, { joined: '', role: 'Sinhala Subtitle Contributor', brand: 'MovieManiaLK Sub', photo: '', ...c }]));
-const contribOf = x => CONTRIBUTORS[x.by] || CONTRIBUTORS.nilantha;
+const CONTRIBUTORS = Object.fromEntries((window.CONTRIBUTOR_LIST || [{ id: 'nilantha', name: 'Nilantha Kuruwita', joined: 'August 12, 2026' }]).map(c => [c.id, { joined: '', role: 'Sinhala Subtitle Contributor', brand: 'MovieManiaLK Sub', photo: '', ...c }]));
+const contribOf = x => CONTRIBUTORS[x.by] || CONTRIBUTORS.nilantha || Object.values(CONTRIBUTORS)[0];
 const PERSON = '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-3.8 3.8-5.6 7.5-5.6s6.7 1.8 7.5 5.6"/></svg>';
 const TRANSLATE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>';
 const BADGE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>';
@@ -747,7 +747,7 @@ function renderDetail(x) {
 ${infoChips(x)}<div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
 <h2 class="dt-h">Plot (කතාව)</h2>
 <p class="dt-syn" id="dtSyn">${descOf(x)}</p>
-<section class="dt-dlbox" id="dtCard">${relBox}${dl}${x.si ? videoCopy(x) : ''}${x.si && tv ? epNav(x) : ''}</section>
+<section class="dt-dlbox" id="dtCard">${relBox}${dl}${x.si && tv ? epNav(x) : ''}</section>
 ${joinCard()}
 ${contribCard(x)}
 ${commentsBox(x)}
