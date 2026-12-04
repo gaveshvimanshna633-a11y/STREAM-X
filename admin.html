@@ -19,6 +19,7 @@ input,select,textarea{width:100%;margin-top:4px;padding:11px 12px;background:#0f
 textarea{min-height:90px;resize:vertical}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--red);border-color:transparent}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 button{font:inherit;color:#fff;cursor:pointer;border:0;border-radius:10px;padding:11px 16px;background:var(--red);font-weight:600}
 button.g{background:#232323}button.d{background:#3a0f16}button:disabled{opacity:.5}
 .tabs{display:flex;gap:6px;margin-bottom:14px}
@@ -77,7 +78,15 @@ summary{cursor:pointer;font-weight:600}
         <label>TMDB rating<input id="f_tmdb" type="number" step="0.1" min="0" max="10"></label>
       </div>
       <label>Sinhala tagline <small>(optional)</small><input id="f_tag"></label>
-      <label>Overview<textarea id="f_over"></textarea></label>
+      <label>Subtitle by <small>(who made this subtitle – shown in the contributor card)</small><select id="f_by"></select></label>
+      <label>Sinhala description <small>(කතාව – shown on the site instead of the English overview; emojis and blank lines are kept)</small><textarea id="f_desc" rows="9" placeholder="👁️ කතාව මොකක්ද?&#10;&#10;..."></textarea></label>
+      <label>Subtitle note <small>(green box above the Download button – any text you like; put [square brackets] around the part that should be green; "-" hides it; empty = default "WEB" note)</small><input id="f_relText" placeholder="මෙම උපසිරැසිය [BluRay පිටපත් සඳහා ගැළපේ]"></label>
+      <label>Overview <small>(English, from TMDB – used if the Sinhala description is empty)</small><textarea id="f_over"></textarea></label>
+      <div class="row3">
+        <label>Runtime <small>(min)</small><input id="f_runtime" type="number" min="0"></label>
+        <label>Language<input id="f_lang" placeholder="English"></label>
+        <label>Country<input id="f_country" placeholder="United States"></label>
+      </div>
       <label>Genres <small>(comma separated)</small><input id="f_gen" placeholder="Action, Drama"></label>
       <div class="row">
         <label>Poster path<input id="f_poster"></label>
@@ -115,6 +124,8 @@ summary{cursor:pointer;font-weight:600}
 </div>
 </div>
 
+<script src="/contributors.js"></script>
+<script>document.getElementById('f_by').innerHTML = (window.CONTRIBUTOR_LIST || []).map(c => `<option value="${c.id}">${c.name}</option>`).join('');</script>
 <script>
 'use strict';
 const TMDB_KEY = '1748897d06863adc43c5c434194ba088';
@@ -208,7 +219,8 @@ async function pick(id) {
       cur = { tmdb: d.id, episodes: {} };
       meta({
         title: tv ? d.name : d.title, year: +((tv ? d.first_air_date : d.release_date) || '').slice(0, 4) || '',
-        type, poster: d.poster_path, back: d.backdrop_path, overview: d.overview, genre: mapG(g), tmdb: v, rating: v
+        type, poster: d.poster_path, back: d.backdrop_path, overview: d.overview, genre: mapG(g), tmdb: v, rating: v,
+        runtime: tv ? (d.episode_run_time || [])[0] : d.runtime, lang: ((d.spoken_languages || [])[0] || {}).english_name, country: ((d.production_countries || [])[0] || {}).name || ((oc[0]) || '')
       });
       nextEp(); epLoad(); epList();
       $('#exNote').textContent = tv ? 'New series. Add the first episode below.' : '';
@@ -229,7 +241,7 @@ function loadDoc(id, x, tmdb) {
 function meta(x) {
   const set = (k, v) => $('#f_' + k).value = v ?? '';
   set('title', x.title); set('year', x.year); set('type', x.type || 'movie'); set('poster', x.poster); set('back', x.back);
-  set('tag', x.tagline); set('over', x.overview); set('gen', (x.genre || []).join(', '));
+  set('tag', x.tagline); set('over', x.overview); set('desc', x.desc); set('by', x.by || 'nilantha'); set('relText', x.relText); set('runtime', x.runtime); set('lang', x.lang); set('country', x.country); set('gen', (x.genre || []).join(', '));
   set('imdb', x.rating); set('tmdb', x.tmdb);
   prev();
 }
@@ -258,7 +270,11 @@ function commitEp() {
   const tgBot = rd('e', 'tg'), direct = rd('e', 'dd'), has = [...Object.values(tgBot), ...Object.values(direct)].some(Boolean);
   if (!si && !en && !has) return false;
   if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
-  cur.episodes[s + '-' + e] = { si, en, tgBot, direct }; return true;
+  // each episode keeps its own upload time `t`: set when it is new or its links changed, otherwise kept
+  const ep = { si, en, tgBot, direct }, prev = cur.episodes[s + '-' + e];
+  const same = prev && prev.t && JSON.stringify({ si: prev.si, en: prev.en, tgBot: prev.tgBot, direct: prev.direct }) === JSON.stringify(ep);
+  ep.t = same ? prev.t : new Date().toISOString();
+  cur.episodes[s + '-' + e] = ep; return true;
 }
 $('#e_add').onclick = () => {
   try {
@@ -286,8 +302,8 @@ async function doSave() {
   if (!v('title') || !v('year')) return msg('Title and year are required.', true);
   const o = {
     title: v('title'), year: +v('year'), type: v('type'), poster: v('poster'), back: v('back'), tagline: v('tag'),
-    overview: v('over'), genre: v('gen').split(',').map(s => s.trim()).filter(Boolean),
-    rating: +v('imdb') || 0, tmdb: +v('tmdb') || 0, up: new Date().toISOString().slice(0, 16)
+    overview: v('over'), desc: v('desc'), by: v('by') || 'nilantha', relText: v('relText'), runtime: +v('runtime') || 0, lang: v('lang'), country: v('country'), genre: v('gen').split(',').map(s => s.trim()).filter(Boolean),
+    rating: +v('imdb') || 0, tmdb: +v('tmdb') || 0
   };
   if (cur.tmdb) o.tmdbId = cur.tmdb;
   let added = false;
@@ -309,6 +325,16 @@ async function doSave() {
   try {
     const ref = db.collection('titles').doc(String(id)), snap = await ref.get();
     if (!snap.exists) { o.created = ts(); o.dl = 0; }
+    // Upload time (full ISO with Z, so every visitor sees the right local time):
+    //  TV    -> time of the newest episode that was added / re-linked (the series jumps to the top when a new ep is added)
+    //  Movie -> time the page was created or its subtitle links changed; editing only the text does NOT bump it
+    const prev = snap.exists ? snap.data() : null, nowIso = new Date().toISOString();
+    if (tv) {
+      let best = null;
+      Object.entries(cur.episodes).forEach(([k, e]) => { if (e.t && (!best || e.t > best.t)) best = { k, t: e.t }; });
+      if (best) { const [bs, be] = best.k.split('-').map(Number); o.up = best.t; o.lastEp = `S${String(bs).padStart(2, '0')}E${String(be).padStart(2, '0')}`; }
+      else if (!prev || !prev.up) o.up = nowIso;
+    } else if (!prev || ['siUrl', 'enUrl'].some(k => (prev[k] || '') !== (o[k] || ''))) o.up = nowIso;
     if (snap.exists) await ref.update(o); else await ref.set(o);
     db.collection('activity').add({ a: snap.exists ? 'update' : 'add', title: o.title, t: ts() }).catch(() => {});
     cur.id = String(id);

@@ -306,6 +306,8 @@ body.is-detail main>section:not(#detail){display:none}
 .dt-meta{margin-top:6px;color:var(--mu);font-size:.9rem}.dt-star{color:#ffc84a;font-weight:700}
 .dt-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dt-chips span{padding:5px 12px;border-radius:50px;background:#1a1a1c;border:1px solid var(--ln);font-size:.78rem;font-weight:600}
+.dt-info span{background:#222226;color:#d4d4d8;font-weight:500}
+.dt-info .ic{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:700}
 .dt-card{margin-top:24px;padding:20px;border-radius:24px;background:linear-gradient(135deg,rgba(229,9,37,.2),#161616 62%);border:1px solid rgba(229,9,37,.4)}
 .dt-card h2{font-size:1.15rem;font-weight:700}
 .dt-card .sel{margin-top:14px}

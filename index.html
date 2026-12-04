@@ -9,10 +9,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=6">
+<link rel="stylesheet" href="/style.css?v=7">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="/app.js?v=9" defer></script>
+<script src="/contributors.js?v=1" defer></script>
+<script src="/app.js?v=14" defer></script>
 </head>
 <body>
 
@@ -29,7 +30,6 @@
       <a href="#latest">Movies</a>
       <a href="#series">TV Series</a>
       <a href="#kdrama">K-Drama</a>
-      <a href="#request">Request Subtitles</a>
     </nav>
     <div class="tools">
       <button id="searchBtn" aria-label="Search"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
@@ -110,27 +110,12 @@
     <div class="chips" id="genres"></div>
   </section>
 
-  <section class="wrap" id="request">
-    <div class="sec-head"><h2>Request Subtitles</h2></div>
-    <form class="req" id="reqForm" novalidate>
-      <label>Movie or TV series name
-        <input id="rName" type="text" placeholder="e.g. Blade Runner 2049" required>
-      </label>
-      <label>IMDb or TMDB link <small>(optional)</small>
-        <input id="rLink" type="url" inputmode="url" placeholder="https://www.imdb.com/title/tt…">
-      </label>
-      <button class="btn" type="submit">Send Request</button>
-      <p class="msg" id="rMsg" role="status"></p>
-    </form>
-  </section>
-
   <section class="wrap about" id="about">
     <div class="sec-head"><h2>About MovieManiaLK Sub</h2></div>
     <p>MovieManiaLK Sub is a subtitle library for Sinhala-speaking viewers: find a title, check which subtitle languages exist, and download the .srt that matches your release.</p>
     <div class="links" id="community">
       <a class="btn ghost" href="https://t.me/m_mania_lk" target="_blank" rel="noopener">Telegram Community</a>
       <a class="btn ghost" href="https://www.facebook.com/profile.php?id=61578959931824" target="_blank" rel="noopener">Facebook Page</a>
-      <a class="btn ghost" href="#" data-demo>Contact</a>
     </div>
   </section>
 </main>

@@ -24,7 +24,7 @@ const ITEMS = [
   m(14, 'Spirited Away', 2001, 'anime', '/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg', '', 1, 1, 41200, 8.6, ['Fantasy', 'Adventure'], 8, 0, 0, 'A girl wanders into a world of spirits and must work in a bathhouse to free her parents.'),
   m(15, 'Attack on Titan', 2013, 'anime', '', '', 1, 1, 59100, 9.1, ['Action', 'Fantasy'], 2, 4, 87, 'Humanity lives behind giant walls to survive man-eating Titans, until the walls are breached.'),
   m(16, 'Demon Slayer', 2019, 'anime', '/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg', '', 0, 1, 46700, 8.6, ['Action', 'Fantasy'], 7, 4, 55, 'After his family is attacked by demons, a young man trains to become a slayer and cure his sister.'),
-  Object.assign(m(17, 'Clayface', 2026, 'movie', '', '', 1, 0, 1850, 6.6, ['Horror', 'Thriller'], 0, 0, 0, 'මුහුණ අහිමි වුණු නළුවෙක්, ශරීරය මැටි බවට හරවන්න පුළුවන් හැකියාවක් ලබාගන්නවා.'), { tagline: 'මුහුණ දියවෙන Horror Thriller එක!' })
+  Object.assign(m(17, 'Clayface', 2026, 'movie', '', '', 1, 0, 1850, 6.6, ['Horror', 'Thriller'], 0, 0, 0, 'මුහුණ අහිමි වුණු නළුවෙක්, ශරීරය මැටි බවට හරවන්න පුළුවන් හැකියාවක් ලබාගන්නවා.'), { tagline: 'මුහුණ දියවෙන Horror Thriller එක!', runtime: 109, lang: 'English', country: 'United States' })
 ];
 
 // SAMPLE ONLY: give each item a real `tmdb` score (TMDB vote_average); `rating` is shown as the IMDb score.
@@ -41,6 +41,13 @@ const ago = d => (d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago');
 // Full SEO-style title: Title Year Sinhala Subtitles | optional Sinhala tagline [සිංහල උපසිරසි]
 const fullTitle = x => `${x.title} ${x.year} Sinhala Subtitles${x.tagline ? ' | ' + x.tagline : ''} [සිංහල උපසිරසි]`;
 const find = id => ITEMS.find(i => i.id == id);
+// Sinhala description (admin "Sinhala description" box) wins; TMDB English overview is the fallback
+const descOf = x => x.desc || x.overview || '';
+// info row like subwave: 109 min · English · United States
+const infoChips = x => {
+  const c = [x.runtime ? `<span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${x.runtime} min</span>` : '', x.lang ? `<span>${x.lang}</span>` : '', x.country ? `<span>${x.country}</span>` : ''].join('');
+  return c ? `<div class="dt-chips dt-info">${c}</div>` : '';
+};
 const poster = (x, w = 'w342') =>
   `<div class="poster"><span class="ph">${x.title}</span>${x.poster ? `<img src="${IMG}${w}${x.poster}" alt="${x.title} poster" loading="lazy" width="342" height="513">` : ''}</div>`;
 const badges = x =>
@@ -57,8 +64,8 @@ const lang = (ok, n) => `<span class="b ${n === 'Sinhala' ? 'si' : 'en'}${ok ? '
 // Horizontal subtitle card: poster left, details right
 const card = x => `<article class="hcard" data-open="${x.id}">
 <button class="hc-poster" data-open="${x.id}" aria-label="Open ${x.title}">${poster(x)}<span class="hc-kind">${kind(x).toUpperCase()}</span></button>
-<div class="hc-info"><div class="hc-top"><span class="hc-new">${added(x.days)}</span><span class="hc-year">${x.year}</span></div>
-<h3>${x.title}</h3><p class="hc-desc">${x.overview}</p>
+<div class="hc-info"><div class="hc-top"><span class="hc-new">${added(x.days)}${x.lastEp ? ' &middot; ' + x.lastEp : ''}</span><span class="hc-year">${x.year}</span></div>
+<h3>${x.title}</h3><p class="hc-desc">${descOf(x)}</p>
 <div class="hc-foot"><div class="bs">${lang(x.si, 'Sinhala')}${lang(x.en, 'English')}</div><button class="hc-act" data-open="${x.id}">VIEW DETAILS <span aria-hidden="true">&rarr;</span></button></div></div></article>`;
 
 const TYPE_LABEL = { movie: 'Movie', series: 'TV Series', kdrama: 'K-Drama', anime: 'Anime' };
@@ -66,7 +73,7 @@ const TYPE_LABEL = { movie: 'Movie', series: 'TV Series', kdrama: 'K-Drama', ani
 const rcard = x => {
   const src = x.back ? `${IMG}w780${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
   return `<article class="rc"><button class="rc-img" data-open="${x.id}" aria-label="Open ${x.title}"><span class="ph">${x.title}</span>${src ? `<img src="${src}" alt="${x.title}" loading="lazy">` : ''}</button>
-<h3>${fullTitle(x)}</h3><p class="rc-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><p class="rc-desc">${x.overview}</p></article>`;
+<h3>${fullTitle(x)}</h3><p class="rc-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><p class="rc-desc">${descOf(x)}</p></article>`;
 };
 
 function renderRails() {
@@ -177,7 +184,7 @@ function openDetail(id) {
     `<tr><td>${l}</td><td>.srt</td><td>v1.0</td><td>${ok ? `<button class="btn" data-dl="${l}">Download</button>` : '<span class="na">Not available</span>'}</td></tr>`).join('');
   $('#dBack').style.backgroundImage = x.back ? `url(${IMG}w780${x.back})` : '';
   $('#dBody').innerHTML = `<div>${poster(x)}</div>
-<div class="d-info"><h2>${x.title}</h2><p class="meta">${x.year} &middot; ${kind(x)} &middot; IMDb ${x.rating.toFixed(1)}</p><p class="meta">${x.genre.join(', ')}</p><p>${x.overview}</p>
+<div class="d-info"><h2>${x.title}</h2><p class="meta">${x.year} &middot; ${kind(x)} &middot; IMDb ${x.rating.toFixed(1)}</p><p class="meta">${x.genre.join(', ')}</p><p>${descOf(x)}</p>
 ${tv ? `<div class="sel"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(per)}</select></label></div>` : ''}</div>
 <table class="subs"><thead><tr><th>Language</th><th>Format</th><th>Version</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   dlg.showModal();
@@ -266,7 +273,7 @@ function search(term) {
     .sort((a, b) => starts(b) - starts(a));
 }
 const count = (n, term) => `${n} result${n > 1 ? 's' : ''} for \u201C${esc(term.trim())}\u201D`;
-const noResults = term => `<div class="empty"><strong>No results for \u201C${esc(term.trim())}\u201D</strong><p>Check the spelling, or try a shorter title, a year or a genre.</p><div class="links"><button type="button" class="btn ghost" data-clear>Clear search</button><a class="btn" href="#request" data-goreq>Request it</a></div></div>`;
+const noResults = term => `<div class="empty"><strong>No results for \u201C${esc(term.trim())}\u201D</strong><p>Check the spelling, or try a shorter title, a year or a genre.</p><div class="links"><button type="button" class="btn ghost" data-clear>Clear search</button></div></div>`;
 
 // Inline bar
 const q = $('#q');
@@ -312,26 +319,6 @@ $$('#nav a').forEach(a => a.addEventListener('click', closeMenu));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
 $('#searchBtn').onclick = () => { closeMenu(); openSearch(); };
 
-// Request form (frontend-only demo)
-$('#reqForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = $('#rName'), link = $('#rLink'), out = $('#rMsg');
-  const n = name.value.trim(), l = link.value.trim();
-  let err = '';
-  if (n.length < 2) err = 'Enter the movie or series name (at least 2 characters).';
-  else if (l && !/^https?:\/\/(www\.)?(imdb\.com\/title\/tt\d+|themoviedb\.org\/(movie|tv)\/\d+)/i.test(l)) err = 'The link must be an IMDb title page or a TMDB movie/TV page.';
-  name.setAttribute('aria-invalid', n.length < 2);
-  link.setAttribute('aria-invalid', !!err && n.length >= 2);
-  out.className = 'msg ' + (err ? 'err' : 'ok');
-  out.textContent = err;
-  if (err) return;
-  if (!FDB) { out.textContent = 'Could not send right now. Please try again later.'; out.className = 'msg err'; return; }
-  const form = e.target;
-  FDB.collection('requests').add({ name: n, link: l, t: firebase.firestore.FieldValue.serverTimestamp() })
-    .then(() => { out.className = 'msg ok'; out.textContent = 'Request sent. Thank you!'; form.reset(); })
-    .catch(() => { out.className = 'msg err'; out.textContent = 'Could not send right now. Please try again later.'; });
-});
-
 /* ---------- Init ---------- */
 $('#yr').textContent = new Date().getFullYear();
 renderRails(); renderNew(); renderStatic(); typeHero(); collage();
@@ -362,7 +349,7 @@ let listKey = '', listSort = 'new', listPage = 1;
 const lrow = x => `<article class="lr" data-open="${x.id}">
 <div class="lr-img">${poster(x, 'w342')}</div>
 <div class="lr-tx"><h3><button class="lr-t" data-open="${x.id}">${fullTitle(x)}</button></h3>
-<p>${x.overview}</p></div></article>`;
+<p>${descOf(x)}</p></div></article>`;
 
 function pageNums(cur, total) {
   const s = new Set([1, total, cur - 1, cur, cur + 1]);
@@ -502,11 +489,9 @@ const HOW = [
   ['tv', 'Smart TV', ['Subtitle file එක (.srt) download කරගන්න.', 'Subtitle file එකේ නම movie file එකේ නමටම වෙනස් කරන්න (උදා: Movie.mkv → Movie.srt).', 'දෙකම USB drive එකේ එකම folder එකේ දාලා TV එකෙන් play කරලා Subtitle On කරන්න.']],
 ];
 
-// Subtitle contributors. Give an item `by: 'id'` to credit someone else; the default is nilantha.
+// Subtitle contributors live in contributors.js. Titles are credited with `by: 'id'` (set from the admin panel); the default is nilantha.
 // photo: URL of a circular profile image; leave '' to show the default person icon.
-const CONTRIBUTORS = {
-  nilantha: { id: 'nilantha', name: 'Nilantha Kuruwita', joined: 'August 12, 2026', role: 'Sinhala Subtitle Contributor', brand: 'MovieManiaLK Sub', photo: '' }
-};
+const CONTRIBUTORS = Object.fromEntries((window.CONTRIBUTOR_LIST || []).map(c => [c.id, { joined: '', role: 'Sinhala Subtitle Contributor', brand: 'MovieManiaLK Sub', photo: '', ...c }]));
 const contribOf = x => CONTRIBUTORS[x.by] || CONTRIBUTORS.nilantha;
 const PERSON = '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-3.8 3.8-5.6 7.5-5.6s6.7 1.8 7.5 5.6"/></svg>';
 const TRANSLATE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0014.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>';
@@ -514,7 +499,7 @@ const BADGE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" strok
 const ctAvatar = c => `<div class="ct-av">${PERSON}${c.photo ? `<img src="${c.photo}" alt="${c.name}" width="140" height="140" loading="lazy">` : ''}</div>`;
 const ctBody = (c, link) => `<h3 class="ct-name">${link ? `<a href="#profile-${c.id}">${c.name}</a>` : c.name}</h3>
 <span class="ct-badge">${BADGE}Contributor</span>
-<p class="ct-join">Joined ${c.joined}</p>
+${c.joined ? `<p class="ct-join">Joined ${c.joined}</p>` : ''}
 <hr class="ct-line">
 <p class="ct-role">${TRANSLATE}<span>${c.role}</span></p>
 <span class="ct-brand">${c.brand}</span>`;
@@ -580,12 +565,14 @@ document.addEventListener('submit', e => {
   $('#cmList').innerHTML = cmList(l); $('#cmH').textContent = `Comments (${l.length})`; e.target.reset();
 });
 
+// `up` is a full ISO time. Older values saved without a zone ('2026-12-03T07:40') were written in UTC, so treat them as UTC.
+const parseUp = v => { if (!v) return null; const t = String(v); return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(t) ? t : t + 'Z'); };
 // Upload date chip. Set `up: '2026-12-02T20:30'` on an item for an exact date + time; otherwise the date is worked out from `days`.
 const upChip = x => {
-  const d = x.up ? new Date(x.up) : new Date(Date.now() - x.days * 864e5);
+  const d = x.up ? parseUp(x.up) : new Date(Date.now() - x.days * 864e5);
   const ds = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   const label = x.up ? `${ds} &middot; ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ds;
-  return `<span class="rt-b up" title="Upload date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${label}</span>`;
+  return `<span class="rt-b up" title="Upload date"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${label}</span>${x.lastEp ? `<span class=\"rt-b up\" title=\"Latest episode\">${x.lastEp}</span>` : ''}`;
 };
 
 // Auto-scrolling "You May Also Like" rail (same idea as the NEW chips; the list is rendered twice for a seamless loop)
@@ -744,20 +731,22 @@ function renderDetail(x) {
     .sort((p, q) => q.s - p.s || p.i.days - q.i.days).slice(0, 8).map(o => o.i);
   // Release-match notice. Default is WEB; set `rel: 'BluRay'` on an item to change it, or `rel: ''` to hide it.
   const rel = x.rel === undefined ? 'WEB' : x.rel;
-  const relBox = x.si && rel ? `<div class="rl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg><span>මෙම උපසිරැසිය <b>${rel} පිටපත් සඳහා ගැළපේ</b></span></div>` : '';
+  // Custom note from admin (`relText`): any text, and [text in square brackets] turns green. A single "-" hides the box.
+  const relTxt = (x.relText || '').trim();
+  const relBox = x.si && (relTxt ? relTxt !== '-' : rel) ? `<div class="rl"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg><span>${relTxt ? esc(relTxt).replace(/\[(.+?)\]/g, '<b>$1</b>') : `මෙම උපසිරැසිය <b>${rel} පිටපත් සඳහා ගැළපේ</b>`}</span></div>` : '';
   const dl = x.si
     ? `${tv ? `<div class="sel" style="display:none" aria-hidden="true"><label>Season<select id="sSel">${opts(x.seasons)}</select></label><label>Episode<select id="eSel">${opts(epPer(x, 1))}</select></label></div>` : ''}
 <button class="btn dt-dl" data-dl="Sinhala"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>Download Sinhala Subtitle</button>`
-    : `<p class="dt-none">මේකට Sinhala subtitle එකක් තාම නැහැ.</p><a class="btn dt-dl" href="#request" data-goreq>Subtitle එකක් Request කරන්න</a>`;
+    : `<p class="dt-none">මේකට Sinhala subtitle එකක් තාම නැහැ.</p>`;
   $('#detail').innerHTML = `<div class="dt-top"><a class="dt-back" href="#top" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
 <div class="dt-hero"><div class="dt-bg" style="${bgUrl ? `background-image:url(${bgUrl})` : ''}"></div><div class="dt-shade"></div></div>
 <div class="dt-in">
 <div class="dt-head">
 <div class="dt-title"><h1>${fullTitle(x)}</h1><div class="dt-rate"><span class="rt-b imdb" title="IMDb rating"><b>IMDb</b>${x.rating.toFixed(1)}<small>/10</small></span>${x.tmdb ? `<span class="rt-b tmdb" title="TMDB rating"><b>TMDB</b>${x.tmdb.toFixed(1)}<small>/10</small></span>` : ''}${upChip(x)}</div>
 <p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p>
-<div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
+${infoChips(x)}<div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
 <h2 class="dt-h">Plot (කතාව)</h2>
-<p class="dt-syn" id="dtSyn">${x.overview}</p>
+<p class="dt-syn" id="dtSyn">${descOf(x)}</p>
 <section class="dt-dlbox" id="dtCard">${relBox}${dl}${x.si ? videoCopy(x) : ''}${x.si && tv ? epNav(x) : ''}</section>
 ${joinCard()}
 ${contribCard(x)}
@@ -792,8 +781,8 @@ function renderEpisodes(x) {
   }).join('') || '<p class="dt-none">Episode subtitles තාම add කරලා නැහැ.</p>';
   $('#eps').innerHTML = `<div class="dt-top"><a class="dt-back" href="/" data-back><span aria-hidden="true">&larr;</span> Back</a></div>
 <div class="dt-hero"><div class="dt-bg${x.back ? '' : ' pos'}" style="${bg ? `background-image:url(${bg})` : ''}"></div><div class="dt-shade"></div></div>
-<div class="dt-in"><div class="dt-head"><div class="dt-title"><h1>${fullTitle(x)}</h1><p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
-<p class="dt-syn" style="margin-top:18px">${x.overview}</p>${body}</div>`;
+<div class="dt-in"><div class="dt-head"><div class="dt-title"><h1>${fullTitle(x)}</h1><p class="dt-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p>${infoChips(x)}<div class="dt-chips">${x.genre.map(g => `<span>${g}</span>`).join('')}</div></div></div>
+<p class="dt-syn" style="margin-top:18px">${descOf(x)}</p>${body}</div>`;
 }
 
 const pos = {};
@@ -851,7 +840,7 @@ function seo(x, kind, key) {
   let title = origTitle, desc = home, path = location.pathname + location.search, img = '', type = 'website', ld = null;
   if (x) {
     const tv = isTV(x), name = `${x.title} (${x.year})`, ep = qEp();
-    const ov = (x.overview || '').replace(/\s+/g, ' ').slice(0, 150);
+    const ov = descOf(x).replace(/\s+/g, ' ').slice(0, 150);
     img = x.back ? `${IMG}w1280${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
     type = tv ? 'video.tv_show' : 'video.movie';
     if (kind === 'eps') {
@@ -864,7 +853,7 @@ function seo(x, kind, key) {
       path = pathFor('movie-' + x.id, tv ? ep : null);
     }
     ld = { '@context': 'https://schema.org', '@type': tv ? 'TVSeries' : 'Movie', name: x.title, datePublished: String(x.year),
-      description: x.overview || undefined, image: img || undefined, genre: x.genre, url: location.origin + path };
+      description: descOf(x) || undefined, image: img || undefined, genre: x.genre, url: location.origin + path };
   } else if (kind === 'list') {
     title = `${listDef(key)[0]} Sinhala Subtitles | ${SITE}`; path = pathFor(key);
   } else if (kind === 'profile') {
@@ -975,7 +964,7 @@ function loadLive() {
     const now = Date.now();
     const list = snap.docs.map(d => {
       const x = d.data();
-      const t = x.up ? new Date(x.up).getTime() : (x.created && x.created.toMillis ? x.created.toMillis() : now);
+      const t = x.up ? parseUp(x.up).getTime() : (x.created && x.created.toMillis ? x.created.toMillis() : now);
       return Object.assign(x, {
         id: +d.id, days: Math.max(0, Math.floor((now - t) / 864e5)),
         genre: x.genre || [], overview: x.overview || '', rating: +x.rating || 0, tmdb: +x.tmdb || 0,
