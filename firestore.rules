@@ -16,6 +16,8 @@ service cloud.firestore {
 
     match /genres/{id} { allow read: if true; allow write: if isAdmin(); }
     match /translators/{id} { allow read: if true; allow write: if isAdmin(); }
+    // subtitle files uploaded from the admin panel (downloaded straight from the site, no redirect)
+    match /subs/{id} { allow read: if true; allow write: if isAdmin(); }
     match /activity/{id} { allow read, write: if isAdmin(); }
 
     match /requests/{id} {

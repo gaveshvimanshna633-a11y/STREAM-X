@@ -7,7 +7,8 @@ window.CONTRIBUTOR_LIST = [
   { id: 'gavesh',    name: 'GAVESH VIMANSHANA' },
   { id: 'sithum',    name: 'Sithum Sathsara' },
   { id: 'luzzy',     name: 'Luzzy' },
-  { id: 'Moviem',    name: 'MOVIEMANIA LK TEAM' },
+  { id: 'dineth',    name: 'Dineth Nimshara' },
   { id: 'nipun',     name: 'Nipun Heshan' },
-  { id: 'venura',    name: 'Venura gayashan' }
+  { id: 'venura',    name: 'Venura gayashan' },
+  { id: 'team',      name: 'Moviemania Lk TEAM' }
 ];

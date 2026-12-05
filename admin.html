@@ -96,6 +96,8 @@ summary{cursor:pointer;font-weight:600}
       <div id="mvBox">
         <label>Sinhala .srt link<input id="f_si" type="url" placeholder="https://…"></label>
         <label>English .srt link<input id="f_en" type="url" placeholder="https://…"></label>
+        <label>…or upload Sinhala .srt file <small>(downloads straight from your site, no redirect)</small><input id="f_sifile" type="file" accept=".srt,.vtt,.ass,.txt"></label>
+        <label>…or upload English .srt file<input id="f_enfile" type="file" accept=".srt,.vtt,.ass,.txt"></label>
         <div id="mvVc"></div>
       </div>
 
@@ -108,6 +110,8 @@ summary{cursor:pointer;font-weight:600}
         </div>
         <label>Sinhala .srt link<input id="e_si" type="url" placeholder="https://…"></label>
         <label>English .srt link <small>(optional)</small><input id="e_en" type="url" placeholder="https://…"></label>
+        <label>…or upload Sinhala .srt file <small>(downloads straight from your site, no redirect)</small><input id="e_sifile" type="file" accept=".srt,.vtt,.ass,.txt"></label>
+        <label>…or upload English .srt file <small>(optional)</small><input id="e_enfile" type="file" accept=".srt,.vtt,.ass,.txt"></label>
         <div id="tvVc"></div>
         <button type="button" class="g" id="e_add" style="margin-top:10px;width:100%">+ Add episode</button>
         <div id="e_list"></div>
@@ -151,6 +155,22 @@ const vcHtml = p => [['tg', 'Telegram Bot'], ['dd', 'Direct Download']].map(([k,
   Q.map(q => `<label>${q}p<input id="${p}_${k}${q}" type="url" placeholder="https://…"></label>`).join('')).join('');
 $('#mvVc').innerHTML = vcHtml('m'); $('#tvVc').innerHTML = vcHtml('e');
 const fx = u => u && !/^[a-z][a-z0-9+.-]*:/i.test(u) ? 'https://' + u.replace(/^\/+/, '') : u;
+// ---- subtitle files kept on the site (collection `subs`), so downloads never leave the site ----
+const MAXSUB = 900 * 1024;           // a Firestore document is limited to 1 MB
+const files = { m: {}, e: {} }, pend = {};   // files.m / files.e = freshly picked file per language, pend = episode files waiting for Save
+['m', 'e'].forEach(p => ['si', 'en'].forEach(l => {
+  const el = $(`#${p === 'm' ? 'f' : 'e'}_${l}file`);
+  el.addEventListener('change', () => {
+    const f = el.files[0]; files[p][l] = null; if (!f) return;
+    if (f.size > MAXSUB) { el.value = ''; return msg('Subtitle file is too big (max about 900 KB).', true); }
+    const r = new FileReader();
+    r.onload = () => { files[p][l] = { text: String(r.result), name: f.name }; msg(`Selected ${f.name}. Press Save to upload it.`); };
+    r.onerror = () => msg('Could not read that file.', true);
+    r.readAsText(f);
+  });
+}));
+const clearFiles = p => { files[p] = {}; ['si', 'en'].forEach(l => { $(`#${p === 'm' ? 'f' : 'e'}_${l}file`).value = ''; }); };
+const own = n => 'own:' + n.replace(/[^\w.\- ()\[\]]+/g, '_');
 const rd = (p, k) => Object.fromEntries(Q.map(q => [q, fx($(`#${p}_${k}${q}`).value.trim())]));
 const wr = (p, k, o) => Q.forEach(q => $(`#${p}_${k}${q}`).value = (typeof o === 'string' ? o : (o || {})[q]) || '');
 let mode = 'movie', cur = { episodes: {}, seasonEps: {} };
@@ -261,12 +281,13 @@ function nextEp() {
 }
 function epLoad() {
   const x = cur.episodes[+$('#e_s').value + '-' + +$('#e_e').value] || {};
-  $('#e_si').value = x.si || ''; $('#e_en').value = x.en || '';
+  $('#e_si').value = x.si || ''; $('#e_en').value = x.en || ''; clearFiles('e');
   wr('e', 'tg', x.tgBot); wr('e', 'dd', x.direct);
 }
 ['e_s', 'e_e'].forEach(i => $('#' + i).addEventListener('input', epLoad));
 function commitEp() {
-  const s = +$('#e_s').value, e = +$('#e_e').value, si = fx($('#e_si').value.trim()), en = fx($('#e_en').value.trim());
+  const s = +$('#e_s').value, e = +$('#e_e').value, fi = files.e;
+  const si = fi.si ? own(fi.si.name) : fx($('#e_si').value.trim()), en = fi.en ? own(fi.en.name) : fx($('#e_en').value.trim());
   const tgBot = rd('e', 'tg'), direct = rd('e', 'dd'), has = [...Object.values(tgBot), ...Object.values(direct)].some(Boolean);
   if (!si && !en && !has) return false;
   if (!(s > 0 && e > 0)) throw new Error('Season and episode numbers are required.');
@@ -274,7 +295,9 @@ function commitEp() {
   const ep = { si, en, tgBot, direct }, prev = cur.episodes[s + '-' + e];
   const same = prev && prev.t && JSON.stringify({ si: prev.si, en: prev.en, tgBot: prev.tgBot, direct: prev.direct }) === JSON.stringify(ep);
   ep.t = same ? prev.t : new Date().toISOString();
-  cur.episodes[s + '-' + e] = ep; return true;
+  cur.episodes[s + '-' + e] = ep;
+  ['si', 'en'].forEach(l => { if (fi[l]) pend[`${l}_${s}-${e}`] = fi[l]; });
+  clearFiles('e'); return true;
 }
 $('#e_add').onclick = () => {
   try {
@@ -315,7 +338,7 @@ async function doSave() {
     const seasons = Math.max(...Object.keys(se).map(Number));
     for (let i = 1; i <= seasons; i++) se[i] ||= 1;
     Object.assign(o, { seasons, seasonEps: se, eps: Object.values(se).reduce((a, b) => a + b, 0), episodes: cur.episodes });
-  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: fx(v('si')), enUrl: fx(v('en')), tgBot: rd('m', 'tg'), direct: rd('m', 'dd') });
+  } else Object.assign(o, { seasons: 0, eps: 0, siUrl: files.m.si ? own(files.m.si.name) : fx(v('si')), enUrl: files.m.en ? own(files.m.en.name) : fx(v('en')), tgBot: rd('m', 'tg'), direct: rd('m', 'dd') });
   const eps = Object.values(cur.episodes || {});
   o.si = o.siUrl || (tv && cur.siUrl) || eps.some(x => x.si) ? 1 : 0;
   o.en = o.enUrl || (tv && cur.enUrl) || eps.some(x => x.en) ? 1 : 0;
@@ -336,6 +359,12 @@ async function doSave() {
       else if (!prev || !prev.up) o.up = nowIso;
     } else if (!prev || ['siUrl', 'enUrl'].some(k => (prev[k] || '') !== (o[k] || ''))) o.up = nowIso;
     if (snap.exists) await ref.update(o); else await ref.set(o);
+    // upload the picked subtitle files (movie: one per language, TV: one per episode)
+    const jobs = [];
+    if (!tv) ['si', 'en'].forEach(l => { if (files.m[l]) jobs.push([`${id}_${l}`, files.m[l]]); });
+    Object.entries(pend).forEach(([k, f]) => { const [l, se] = k.split('_'); jobs.push([`${id}_${l}_${se}`, f]); });
+    for (const [docId, f] of jobs) await db.collection('subs').doc(docId).set({ text: f.text, name: f.name, t: ts() });
+    Object.keys(pend).forEach(k => delete pend[k]); clearFiles('m');
     db.collection('activity').add({ a: snap.exists ? 'update' : 'add', title: o.title, t: ts() }).catch(() => {});
     cur.id = String(id);
     if (tv) {

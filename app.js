@@ -39,7 +39,11 @@ const kind = x => (isTV(x) ? 'TV Series' : 'Movie');
 const fmt = n => n.toLocaleString('en-US');
 const ago = d => (d < 1 ? 'Today' : d === 1 ? 'Yesterday' : d + ' days ago');
 // Full SEO-style title: Title Year Sinhala Subtitles | optional Sinhala tagline [සිංහල උපසිරසි]
-const fullTitle = x => `${x.title} ${x.year} Sinhala Subtitles${x.tagline ? ' | ' + x.tagline : ''} [සිංහල උපසිරසි]`;
+// Newest episode of a TV title ("S01E08" saved by the admin): cards show it in the title and open straight to it
+const lastEpOf = x => { const m = x.type !== 'movie' && /^S(\d+)E(\d+)$/i.exec(x.lastEp || ''); return m ? [+m[1], +m[2]] : null; };
+const epTag = x => { const e = lastEpOf(x), p = n => String(n).padStart(2, '0'); return e ? ` [S${p(e[0])} : E${p(e[1])}]` : ''; };
+const epAttr = x => { const e = lastEpOf(x); return e ? ` data-ep="${e[0]}-${e[1]}"` : ''; };
+const fullTitle = (x, withEp) => `${x.title} ${x.year}${withEp ? epTag(x) : ''} Sinhala Subtitles${x.tagline ? ' | ' + x.tagline : ''} [සිංහල උපසිරසි]`;
 const find = id => ITEMS.find(i => i.id == id);
 // Sinhala description (admin "Sinhala description" box) wins; TMDB English overview is the fallback
 const descOf = x => x.desc || x.overview || '';
@@ -62,18 +66,18 @@ const st = { genre: '' };
 const added = d => (d < 1 ? 'Added today' : d === 1 ? 'Added yesterday' : `Added ${d} days ago`);
 const lang = (ok, n) => `<span class="b ${n === 'Sinhala' ? 'si' : 'en'}${ok ? '' : ' off'}" title="${n} subtitles ${ok ? 'available' : 'not available'}">${n} Sub</span>`;
 // Horizontal subtitle card: poster left, details right
-const card = x => `<article class="hcard" data-open="${x.id}">
-<button class="hc-poster" data-open="${x.id}" aria-label="Open ${x.title}">${poster(x)}<span class="hc-kind">${kind(x).toUpperCase()}</span></button>
+const card = x => `<article class="hcard" data-open="${x.id}"${epAttr(x)}>
+<button class="hc-poster" data-open="${x.id}"${epAttr(x)} aria-label="Open ${x.title}">${poster(x)}<span class="hc-kind">${kind(x).toUpperCase()}</span></button>
 <div class="hc-info"><div class="hc-top"><span class="hc-new">${added(x.days)}${x.lastEp ? ' &middot; ' + x.lastEp : ''}</span><span class="hc-year">${x.year}</span></div>
 <h3>${x.title}</h3><p class="hc-desc">${descOf(x)}</p>
-<div class="hc-foot"><div class="bs">${lang(x.si, 'Sinhala')}${lang(x.en, 'English')}</div><button class="hc-act" data-open="${x.id}">VIEW DETAILS <span aria-hidden="true">&rarr;</span></button></div></div></article>`;
+<div class="hc-foot"><div class="bs">${lang(x.si, 'Sinhala')}${lang(x.en, 'English')}</div><button class="hc-act" data-open="${x.id}"${epAttr(x)}>VIEW DETAILS <span aria-hidden="true">&rarr;</span></button></div></div></article>`;
 
 const TYPE_LABEL = { movie: 'Movie', series: 'TV Series', kdrama: 'K-Drama', anime: 'Anime' };
 // Rounded landscape card for the home rails
 const rcard = x => {
   const src = x.back ? `${IMG}w780${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
-  return `<article class="rc"><button class="rc-img" data-open="${x.id}" aria-label="Open ${x.title}"><span class="ph">${x.title}</span>${src ? `<img src="${src}" alt="${x.title}" loading="lazy">` : ''}</button>
-<h3>${fullTitle(x)}</h3><p class="rc-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><p class="rc-desc">${descOf(x)}</p></article>`;
+  return `<article class="rc"><button class="rc-img" data-open="${x.id}"${epAttr(x)} aria-label="Open ${x.title}"><span class="ph">${x.title}</span>${src ? `<img src="${src}" alt="${x.title}" loading="lazy">` : ''}</button>
+<h3>${fullTitle(x, true)}</h3><p class="rc-meta">${x.year} &middot; ${TYPE_LABEL[x.type] || kind(x)}</p><p class="rc-desc">${descOf(x)}</p></article>`;
 };
 
 function renderRails() {
@@ -202,7 +206,7 @@ document.addEventListener('click', e => {
 document.addEventListener('click', e => {
   const t = e.target;
   const open = t.closest('[data-open]');
-  if (open) { closeSearch(); nav('movie-' + open.dataset.open); return; }
+  if (open) { closeSearch(); nav('movie-' + open.dataset.open, open.dataset.ep ? open.dataset.ep.split('-').map(Number) : undefined); return; }
   const cl = t.closest('[data-clear]');
   if (cl) return $(cl.closest('#so') ? '#sqClear' : '#clearQ').click();
   const fill = t.closest('[data-fill]');
@@ -249,7 +253,7 @@ document.addEventListener('click', e => {
     const byEp = !!(it && s0 && it.episodes && Object.keys(it.episodes).length), ep = byEp && it.episodes[s0.value + '-' + $('#eSel').value];
     if (byEp && !(ep && (si ? ep.si : ep.en))) return toast(`S${s0.value} E${$('#eSel').value} සඳහා ${dl.dataset.dl} subtitle එකක් තාම නැහැ.`);
     const u = it && (byEp ? (si ? ep.si : ep.en) : (si ? it.siUrl : it.enUrl));
-    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); goUrl(u); return; }
+    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); if (/^own:/.test(u)) ownDl(it, si ? 'si' : 'en', byEp ? [+s0.value, +$('#eSel').value] : null); else goUrl(u); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
   }
@@ -346,9 +350,9 @@ const PER_PAGE = 14;
 let listKey = '', listSort = 'new', listPage = 1;
 
 // Horizontal list row: poster + time pill + title + description
-const lrow = x => `<article class="lr" data-open="${x.id}">
+const lrow = x => `<article class="lr" data-open="${x.id}"${epAttr(x)}>
 <div class="lr-img">${poster(x, 'w342')}</div>
-<div class="lr-tx"><h3><button class="lr-t" data-open="${x.id}">${fullTitle(x)}</button></h3>
+<div class="lr-tx"><h3><button class="lr-t" data-open="${x.id}"${epAttr(x)}>${fullTitle(x, true)}</button></h3>
 <p>${descOf(x)}</p></div></article>`;
 
 function pageNums(cur, total) {
@@ -628,6 +632,18 @@ const fixUrl = u => {
 };
 // opens/downloads a link from a click (an anchor click is not blocked like window.open can be)
 const goUrl = u => { const a = document.createElement('a'); a.href = fixUrl(u); a.target = '_blank'; a.rel = 'noopener'; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
+// Subtitle files uploaded in the admin panel live in Firestore (`subs`): fetch the text and save it right here, no redirect or new tab.
+const ownDl = async (it, kind, ep) => {
+  try {
+    const d = await FDB.collection('subs').doc(ep ? `${it.id}_${kind}_${ep[0]}-${ep[1]}` : `${it.id}_${kind}`).get();
+    if (!d.exists) return toast('Subtitle file not found.');
+    const f = d.data(); let t = f.text || ''; if (t.charCodeAt(0) !== 0xFEFF) t = '\uFEFF' + t;   // BOM so players read Sinhala correctly
+    const ext = (/\.(srt|vtt|ass|txt)$/i.exec(f.name || '') || ['.srt'])[0].toLowerCase(), p2 = n => String(n).padStart(2, '0');
+    const name = `${it.title} ${it.year}${ep ? ` S${p2(ep[0])}E${p2(ep[1])}` : ''} ${kind === 'si' ? 'Sinhala' : 'English'} Subtitle - MovieManiaLK${ext}`.replace(/[\\/:*?"<>|]+/g, '');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (err) { toast('Download failed. Please try again.'); }
+};
 const VC = {
   tg: { name: 'Telegram Bot', title: 'Telegram Download', icon: ICON_TGO, key: 'tgBot', q: ['480', '720', '1080'] },
   dd: { name: 'Direct Download', title: 'Direct Download', icon: ICON_DL, key: 'direct', q: ['480', '720', '1080'] }
@@ -773,8 +789,7 @@ function renderEpisodes(x) {
   const body = Object.keys(by).map(Number).sort((a, b) => a - b).map(s => {
     const l = by[s].sort((a, b) => a[0] - b[0]);
     return `<div class="eps-sh"><h2>Season ${s}</h2><small>${l.length} Episode${l.length > 1 ? 's' : ''}</small></div>` + l.map(([e, v]) => {
-      const img = v.still ? `${IMG}w780${v.still}` : x.back ? `${IMG}w780${x.back}` : x.poster ? `${IMG}w500${x.poster}` : '';
-      return `<article class="ec"${img ? ` style="--img:url(${img})"` : ''}><span class="ec-s">S${pad2(s)} E${pad2(e)}</span>
+      return `<article class="ec"><span class="ec-s">S${pad2(s)} E${pad2(e)}</span>
 <div class="ec-body"><h3>Episode ${e}</h3><p class="ec-t">${e} \u0DC0\u0DB1 \u0D9A\u0DDC\u0da7\u0dc3</p><p class="ec-m"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>${v.runtime ? `<i></i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>~ ${v.runtime} min` : ''}</p></div>
 <div class="ec-act">${v.si ? `<button type="button" class="btn" data-epdl="${s}-${e}|si">Sinhala Subtitle</button>` : ''}${v.en ? `<button type="button" class="btn ghost" data-epdl="${s}-${e}|en">English Subtitle</button>` : ''}</div></article>`;
     }).join('');
