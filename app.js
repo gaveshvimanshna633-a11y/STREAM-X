@@ -248,12 +248,13 @@ document.addEventListener('click', e => {
     nav('movie-' + it.id, eo.dataset.epdl.split('|')[0].split('-').map(Number)); return;
   }
   const dl = t.closest('[data-dl]');
+  if (dl && dl.classList.contains('busy')) return;
   if (dl) {
     const it = find(detailId(curKey)), s0 = $('#sSel'), si = dl.dataset.dl === 'Sinhala';
     const byEp = !!(it && s0 && it.episodes && Object.keys(it.episodes).length), ep = byEp && it.episodes[s0.value + '-' + $('#eSel').value];
     if (byEp && !(ep && (si ? ep.si : ep.en))) return toast(`S${s0.value} E${$('#eSel').value} සඳහා ${dl.dataset.dl} subtitle එකක් තාම නැහැ.`);
     const u = it && (byEp ? (si ? ep.si : ep.en) : (si ? it.siUrl : it.enUrl));
-    if (u) { if (FDB) FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); if (/^own:/.test(u)) ownDl(it, si ? 'si' : 'en', byEp ? [+s0.value, +$('#eSel').value] : null); else goUrl(u); return; }
+    if (u) { if (FDB) { FDB.collection('titles').doc(String(it.id)).update({ dl: firebase.firestore.FieldValue.increment(1) }).catch(() => {}); window.__trkDl && window.__trkDl(); } runDl(dl, () => fileDl(it, si ? 'si' : 'en', byEp ? [+s0.value, +$('#eSel').value] : null, u)); return; }
     const s = $('#sSel');
     return toast(`Demo only: no ${dl.dataset.dl} subtitle file is attached${s ? ` (S${s.value} E${$('#eSel').value})` : ''}.`);
   }
@@ -540,33 +541,49 @@ const joinCard = () => {
   return `<section class="jn" aria-label="Join us"><p>අලුත්ම උපසිරැසි, අප්ඩේට්ස් ලබා ගැනීමට WhatsApp, Telegram හා Facebook වෙත අප හා එක්වන්න</p><div class="jn-btns">${a('whatsapp', 'wa', ICON_WA, 'WhatsApp')}${a('facebook', 'fb', ICON_FB, 'Facebook')}${a('telegram', 'tg', ICON_TG, 'Telegram')}</div></section>`;
 };
 
-// Comments are saved in this browser only (localStorage). Swap cmLoad/cmSave for an API later.
+// Comments live in Firestore (`comments`); the admin can reply from the Analytics tab. Falls back to this browser if Firebase is unavailable.
 const cmMem = {};
 const cmLoad = id => { try { const v = JSON.parse(localStorage.getItem('mmk-comments-' + id) || '[]'); return Array.isArray(v) ? v : []; } catch { return cmMem[id] || []; } };
 const cmSave = (id, l) => { cmMem[id] = l; try { localStorage.setItem('mmk-comments-' + id, JSON.stringify(l)); } catch { /* storage blocked */ } };
+let cmCur = [];
 // every commenter gets their own avatar colour + initial, derived from the name
 const cmHue = s => { let h = 0; for (const c of s.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; };
 const cmAgo = t => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
-const cmItem = c => `<li class="cm-i"><span class="cm-av" style="background:hsl(${cmHue(c.n)} 55% 38%)" aria-hidden="true">${esc(Array.from(c.n)[0].toUpperCase())}</span><div class="cm-b"><div class="cm-h"><strong>${esc(c.n)}</strong><small>${cmAgo(c.t)}</small></div><p>${esc(c.m)}</p></div></li>`;
-const cmList = l => l.length ? [...l].reverse().map(cmItem).join('') : '<li class="cm-empty">තාම comments නැහැ. පළවෙනි comment එක ඔයාගෙන්ම වෙන්න!</li>';
+const cmReply = c => c.reply ? `<div class="cm-rp"><div class="cm-h"><span class="cm-adm">ADMIN</span><small>${c.rt ? cmAgo(c.rt) : ''}</small></div><p>${esc(c.reply)}</p></div>` : '';
+const cmItem = c => `<li class="cm-i"><span class="cm-av" style="background:hsl(${cmHue(c.n)} 55% 38%)" aria-hidden="true">${esc(Array.from(c.n)[0].toUpperCase())}</span><div class="cm-b"><div class="cm-h"><strong>${esc(c.n)}</strong><small>${cmAgo(c.t)}</small></div><p>${esc(c.m)}</p>${cmReply(c)}</div></li>`;
+const cmList = l => l.length ? [...l].sort((a, b) => b.t - a.t).map(cmItem).join('') : '<li class="cm-empty">තාම comments නැහැ. පළවෙනි comment එක ඔයාගෙන්ම වෙන්න!</li>';
+const cmPaint = () => { const ul = $('#cmList'), h = $('#cmH'); if (ul) ul.innerHTML = cmList(cmCur); if (h) h.textContent = `Comments (${cmCur.length})`; };
 const commentsBox = x => {
-  const l = cmLoad(x.id);
-  return `<section class="cm" id="cm" data-id="${x.id}" aria-label="Comments"><h2 class="dt-h" id="cmH">Comments (${l.length})</h2>
-<form class="cm-form" id="cmForm" novalidate><label>Your name<input id="cmName" type="text" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+  const nm = (() => { try { return localStorage.getItem('mmk-cname') || ''; } catch { return ''; } })();
+  return `<section class="cm" id="cm" data-id="${x.id}" aria-label="Comments"><h2 class="dt-h" id="cmH">Comments</h2>
+<form class="cm-form" id="cmForm" novalidate><label>Your name<input id="cmName" type="text" maxlength="40" autocomplete="name" placeholder="Your name" value="${esc(nm)}"></label>
 <label>Comment<textarea id="cmText" maxlength="500" rows="3" placeholder="Write a comment..."></textarea></label>
 <button class="btn" type="submit">Post Comment</button><p class="msg" id="cmMsg" role="status"></p></form>
-<ul class="cm-list" id="cmList">${cmList(l)}</ul></section>`;
+<ul class="cm-list" id="cmList"><li class="cm-empty">Loading…</li></ul></section>`;
 };
+// called after the details page is drawn: fetch this title's comments
+function cmInit(id) {
+  cmCur = []; 
+  if (!FDB) { cmCur = cmLoad(id); return cmPaint(); }
+  FDB.collection('comments').where('tid', '==', +id).get().then(snap => {
+    if (!$('#cm') || $('#cm').dataset.id != id) return;
+    cmCur = snap.docs.map(d => Object.assign({ id: d.id }, d.data())); cmPaint();
+  }).catch(() => { cmCur = cmLoad(id); cmPaint(); });
+}
 document.addEventListener('submit', e => {
   if (e.target.id !== 'cmForm') return;
   e.preventDefault();
   const id = e.target.closest('#cm').dataset.id, out = $('#cmMsg');
   const n = $('#cmName').value.trim(), m = $('#cmText').value.trim();
-  const err = n.length < 2 ? 'Enter your name (at least 2 characters).' : m.length < 2 ? 'Write a comment first.' : '';
+  const last = (() => { try { return +localStorage.getItem('mmk-clast') || 0; } catch { return 0; } })();
+  const err = n.length < 2 ? 'Enter your name (at least 2 characters).' : m.length < 2 ? 'Write a comment first.' : Date.now() - last < 15000 ? 'Please wait a few seconds before posting again.' : '';
   out.className = 'msg ' + (err ? 'err' : 'ok'); out.textContent = err;
   if (err) return;
-  const l = cmLoad(id); l.push({ n, m, t: Date.now() }); cmSave(id, l);
-  $('#cmList').innerHTML = cmList(l); $('#cmH').textContent = `Comments (${l.length})`; e.target.reset();
+  const c = { tid: +id, n, m, t: Date.now() };
+  const done = () => { try { localStorage.setItem('mmk-cname', n); localStorage.setItem('mmk-clast', String(Date.now())); } catch { /* blocked */ } cmPaint(); $('#cmText').value = ''; };
+  if (!FDB) { cmCur.push(c); cmSave(id, cmCur); return done(); }
+  FDB.collection('comments').add(c).then(r => { cmCur.push(Object.assign({ id: r.id }, c)); done(); })
+    .catch(() => { out.className = 'msg err'; out.textContent = 'Could not post the comment. Try again.'; });
 });
 
 // `up` is a full ISO time. Older values saved without a zone ('2026-12-03T07:40') were written in UTC, so treat them as UTC.
@@ -632,18 +649,51 @@ const fixUrl = u => {
 };
 // opens/downloads a link from a click (an anchor click is not blocked like window.open can be)
 const goUrl = u => { const a = document.createElement('a'); a.href = fixUrl(u); a.target = '_blank'; a.rel = 'noopener'; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
-// Subtitle files uploaded in the admin panel live in Firestore (`subs`): fetch the text and save it right here, no redirect or new tab.
+// ---- direct subtitle downloads: save the file from our own page, no redirect / processing page / new tab ----
+const subName = (it, kind, ep, ext) => `${it.title} ${it.year}${ep ? ` S${String(ep[0]).padStart(2, '0')}E${String(ep[1]).padStart(2, '0')}` : ''} ${kind === 'si' ? 'Sinhala' : 'English'} Subtitle - MovieManiaLK${ext || '.srt'}`.replace(/[\\/:*?"<>|]+/g, '');
+const saveText = (t, name) => {
+  if (t.charCodeAt(0) !== 0xFEFF) t = '\uFEFF' + t;   // BOM so players read Sinhala correctly
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+const SUBEXT = /\.(srt|vtt|ass|txt)(?=$|[?#])/i;
+// 1) a file uploaded in the admin panel (Firestore `subs`)
 const ownDl = async (it, kind, ep) => {
   try {
     const d = await FDB.collection('subs').doc(ep ? `${it.id}_${kind}_${ep[0]}-${ep[1]}` : `${it.id}_${kind}`).get();
-    if (!d.exists) return toast('Subtitle file not found.');
-    const f = d.data(); let t = f.text || ''; if (t.charCodeAt(0) !== 0xFEFF) t = '\uFEFF' + t;   // BOM so players read Sinhala correctly
-    const ext = (/\.(srt|vtt|ass|txt)$/i.exec(f.name || '') || ['.srt'])[0].toLowerCase(), p2 = n => String(n).padStart(2, '0');
-    const name = `${it.title} ${it.year}${ep ? ` S${p2(ep[0])}E${p2(ep[1])}` : ''} ${kind === 'si' ? 'Sinhala' : 'English'} Subtitle - MovieManiaLK${ext}`.replace(/[\\/:*?"<>|]+/g, '');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain;charset=utf-8' })); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  } catch (err) { toast('Download failed. Please try again.'); }
+    if (!d.exists) { toast('Subtitle file not found.'); return false; }
+    const f = d.data(); saveText(f.text || '', subName(it, kind, ep, ((SUBEXT.exec(f.name || '') || ['.srt'])[0]).toLowerCase())); return true;
+  } catch (err) { toast('Download failed. Please try again.'); return false; }
 };
+// 2) a direct file link (e.g. https://files.moviemanialk.com/download/Once-More-2026-English-Subtitle.srt):
+//    fetched and saved in the page. The file host must allow it (Access-Control-Allow-Origin); if it does not, fall back to a normal link.
+const urlDl = async (it, kind, ep, u) => {
+  try {
+    const r = await fetch(fixUrl(u)); if (!r.ok) throw new Error(r.status);
+    const buf = new Uint8Array(await r.arrayBuffer()), enc = buf[0] === 0xFF && buf[1] === 0xFE ? 'utf-16le' : buf[0] === 0xFE && buf[1] === 0xFF ? 'utf-16be' : 'utf-8';
+    saveText(new TextDecoder(enc).decode(buf), subName(it, kind, ep, ((SUBEXT.exec(u) || ['.srt'])[0]).toLowerCase())); return true;
+  } catch (err) { goUrl(u); return true; }
+};
+const fileDl = (it, kind, ep, u) => /^own:/.test(u) ? ownDl(it, kind, ep) : SUBEXT.test(u) ? urlDl(it, kind, ep, u) : (goUrl(u), true);
+
+// Download button flow: 1 Normal -> 2 "Preparing Subtitle..." (spinner + note) -> 3 green "Download Started!" -> back to normal
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DL_LOAD = '<span class="dl-spin" aria-hidden="true"></span>Preparing Subtitle...';
+const DL_DONE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.3 2.4 2.4 4.6-4.8"/></svg>Download Started!';
+async function runDl(btn, job) {
+  if (btn.classList.contains('busy')) return;
+  const html = btn.innerHTML, note = document.createElement('p');
+  note.className = 'dl-note'; note.textContent = 'Please wait while we prepare your file.'; note.setAttribute('role', 'status');
+  btn.classList.add('busy'); btn.setAttribute('aria-busy', 'true'); btn.innerHTML = DL_LOAD; btn.after(note);
+  const t0 = Date.now(); let ok = false;
+  try { ok = (await job()) !== false; } catch (err) { ok = false; }
+  await sleep(Math.max(0, 1000 - (Date.now() - t0)));     // always show the loading state long enough to be seen
+  note.remove();
+  if (!btn.isConnected) return;
+  if (ok) { btn.classList.add('ok'); btn.innerHTML = DL_DONE; await sleep(2600); }
+  if (!btn.isConnected) return;
+  btn.classList.remove('busy', 'ok'); btn.removeAttribute('aria-busy'); btn.innerHTML = html;
+}
 const VC = {
   tg: { name: 'Telegram Bot', title: 'Telegram Download', icon: ICON_TGO, key: 'tgBot', q: ['480', '720', '1080'] },
   dd: { name: 'Direct Download', title: 'Direct Download', icon: ICON_DL, key: 'direct', q: ['480', '720', '1080'] }
@@ -773,6 +823,7 @@ ${commentsBox(x)}
 `;
   autoScrollRail($('#dtSim'), sim.length);
   epSync();
+  cmInit(x.id);
 }
 
 /* ---------- All Episodes page (#episodes-<id>): lists only the episodes that have a subtitle ---------- */
@@ -929,6 +980,7 @@ function route() {
   }
   seo(d ? find(d) : ps ? find(ps) : null, ps ? 'eps' : d ? 'detail' : p ? 'profile' : isL ? 'list' : 'home', key);
   curKey = key; navs++;
+  try { window.__trk && window.__trk(key, d || ps); } catch { /* analytics must never break the page */ }
 }
 window.addEventListener('popstate', go);
 window.addEventListener('hashchange', go);
@@ -991,3 +1043,24 @@ function loadLive() {
   }).catch(err => console.warn('Firestore:', err));
 }
 loadLive();
+
+/* ---------- Analytics (read in admin.html -> Analytics tab) ----------
+   stats/<YYYY-MM-DD, Sri Lanka time> = { views, visitors, dl }   titles/<id>.views = per-title page views */
+(() => {
+  if (!FDB) return;
+  const inc = firebase.firestore.FieldValue.increment;
+  const day = () => new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* blocked */ } return null; };
+  const ss = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch { /* blocked */ } return null; };
+  const bump = o => FDB.collection('stats').doc(day()).set(o, { merge: true }).catch(() => {});
+  let last = '';
+  window.__trk = (key, tid) => {
+    if (!key || key === last) return; last = key;
+    const o = { views: inc(1) };
+    if (ls('mmk-vday') !== day()) { ls('mmk-vday', day()); o.visitors = inc(1); }   // one unique visitor per browser per day
+    bump(o);
+    if (tid && ss('mmk-t' + tid) !== '1') { ss('mmk-t' + tid, '1'); FDB.collection('titles').doc(String(tid)).update({ views: inc(1) }).catch(() => {}); }
+  };
+  window.__trkDl = () => bump({ dl: inc(1) });
+  window.__trk(curKey, detailId(curKey) || epsId(curKey));   // the first page was drawn before Firebase was ready
+})();

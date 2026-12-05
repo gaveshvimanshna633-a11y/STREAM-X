@@ -311,7 +311,14 @@ body.is-detail main>section:not(#detail){display:none}
 .dt-card{margin-top:24px;padding:20px;border-radius:24px;background:linear-gradient(135deg,rgba(229,9,37,.2),#161616 62%);border:1px solid rgba(229,9,37,.4)}
 .dt-card h2{font-size:1.15rem;font-weight:700}
 .dt-card .sel{margin-top:14px}
-.dt-dl{width:100%;min-height:56px;margin-top:16px;gap:10px;font-size:1rem}
+.dt-dl{width:100%;min-height:56px;margin-top:16px;gap:10px;font-size:1rem;transition:background .25s,box-shadow .25s,transform .15s}
+.dt-dl.busy{pointer-events:none;cursor:progress}
+.dt-dl.ok{background:#16a34a;border-color:#16a34a;box-shadow:0 8px 24px rgba(22,163,74,.35);animation:dlPop .35s ease}
+.dl-spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;display:inline-block;animation:dlSpin .8s linear infinite!important}
+.dl-note{text-align:center;color:var(--mu);font-size:.85rem;margin:10px 0 0;animation:dlFade .25s ease}
+@keyframes dlSpin{to{transform:rotate(360deg)}}
+@keyframes dlPop{from{transform:scale(.97)}}
+@keyframes dlFade{from{opacity:0;transform:translateY(-4px)}}
 .dt-facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;margin:18px 0 0}
 .dt-facts dt{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 .dt-facts dd{margin:2px 0 0;font-weight:700}
@@ -566,3 +573,8 @@ body.is-eps main>section:not(#eps){display:none}
 .poster::after,.rc-img::after,.dt-hero::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
   background-image:var(--wm-img),var(--wm-img),var(--wm-logo);background-repeat:repeat-x,repeat-x,no-repeat;background-position:left top 3px,left bottom 3px,left 8px top calc(var(--wm-w,105px)*.17);background-size:var(--wm-w,105px) auto,var(--wm-w,105px) auto,var(--logo-w,78px) auto}
 .poster::after{--wm-w:72px;--logo-w:50px}
+
+/* admin reply under a comment */
+.cm-rp{margin-top:10px;padding:8px 12px;border-left:3px solid var(--red);border-radius:0 12px 12px 0;background:#1d1d1d}
+.cm-adm{padding:1px 8px;border-radius:999px;background:var(--red);color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.04em}
+.cm-rp p{margin-top:4px}

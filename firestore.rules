@@ -6,12 +6,44 @@ service cloud.firestore {
         && request.auth.token.email in ['admin@moviemanialk.com'];
     }
 
+    // +1 on a counter field (works even when the field does not exist yet)
+    function bumped(k) {
+      return request.resource.data[k] == (k in resource.data ? resource.data[k] : 0) + 1;
+    }
+
     match /titles/{id} {
       allow read: if true;
       allow write: if isAdmin();
-      // site visitors may only add +1 to the download counter
+      // site visitors may only add +1 to the download counter or the page-view counter
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dl'])
-        && request.resource.data.dl == resource.data.dl + 1;
+        && bumped('dl');
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+        && bumped('views');
+    }
+
+    // daily analytics: visitors can only add +1 to views / visitors / dl; only the admin can read them
+    match /stats/{day} {
+      allow read: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['views', 'visitors', 'dl'])
+        && (!('views' in request.resource.data) || request.resource.data.views == 1)
+        && (!('visitors' in request.resource.data) || request.resource.data.visitors == 1)
+        && (!('dl' in request.resource.data) || request.resource.data.dl == 1);
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'visitors', 'dl'])
+        && (!('views' in request.resource.data.diff(resource.data).affectedKeys()) || bumped('views'))
+        && (!('visitors' in request.resource.data.diff(resource.data).affectedKeys()) || bumped('visitors'))
+        && (!('dl' in request.resource.data.diff(resource.data).affectedKeys()) || bumped('dl'));
+      allow delete: if isAdmin();
+    }
+
+    // visitor comments; the admin answers them (reply / rt) from the Analytics tab
+    match /comments/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['tid', 'n', 'm', 't'])
+        && request.resource.data.tid is number
+        && request.resource.data.n is string && request.resource.data.n.size() >= 2 && request.resource.data.n.size() <= 40
+        && request.resource.data.m is string && request.resource.data.m.size() >= 2 && request.resource.data.m.size() <= 500
+        && request.resource.data.t is number;
+      allow update, delete: if isAdmin();
     }
 
     match /genres/{id} { allow read: if true; allow write: if isAdmin(); }

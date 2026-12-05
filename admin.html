@@ -35,6 +35,17 @@ button.g{background:#232323}button.d{background:#3a0f16}button:disabled{opacity:
 .pv{display:flex;gap:12px;align-items:center}.pv img{width:64px;border-radius:8px}
 summary{cursor:pointer;font-weight:600}
 .chip{display:inline-flex;align-items:center;background:#101010;border:1px solid var(--ln);border-radius:999px;margin:4px 4px 0 0}.chip button{background:none;padding:6px 10px;font-weight:500;font-size:.85rem}
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc{background:#101010;border:1px solid var(--ln);border-radius:12px;padding:12px}.sc small{color:var(--mu);display:block}.sc b{font-size:1.6rem;display:block;line-height:1.2}.sc i{font-style:normal;color:#7ee787;font-size:.8rem}
+.seg{display:flex;gap:6px;margin:10px 0}.seg button{flex:1;background:#1b1b1b;color:var(--mu);padding:8px 6px;font-size:.85rem}.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+.bars{display:flex;align-items:flex-end;gap:2px;height:130px;margin-top:10px;border-bottom:1px solid var(--ln)}.bars div{flex:1;min-width:2px;background:var(--red);border-radius:3px 3px 0 0;opacity:.9}.bars div:hover{opacity:1}
+.axis{display:flex;justify-content:space-between;color:var(--mu);font-size:.72rem;margin-top:4px}
+.tt{width:100%;border-collapse:collapse;font-size:.85rem}.tt th,.tt td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--ln)}.tt th:first-child,.tt td:first-child{text-align:left}.tt th{color:var(--mu);font-weight:500}.tt td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmt{background:#101010;border:1px solid var(--ln);border-radius:12px;padding:10px;margin-top:10px}.cmt.new{border-color:var(--red)}
+.cmt .h{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--mu)}.cmt .h strong{color:#fff}.cmt p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmt .rp{border-left:3px solid var(--red);padding:4px 10px;margin:6px 0;background:#181818;border-radius:0 8px 8px 0;font-size:.9rem}
+.cmt textarea{min-height:60px}.cmt .b{display:flex;gap:6px;margin-top:8px}.cmt .b button{padding:8px 12px;font-size:.85rem}.cmt .b .rpb{flex:1}
+.bdg{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:999px;background:#fff;color:var(--red);font-size:.75rem;line-height:18px}
 [hidden]{display:none!important}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -58,6 +69,7 @@ summary{cursor:pointer;font-weight:600}
     <button data-m="movie" role="tab">Add Movie</button>
     <button data-m="tv" role="tab">Add TV Series</button>
     <button data-m="manage" role="tab">Manage</button>
+    <button data-m="stats" role="tab">Analytics<span class="bdg" id="cmBdg" hidden></span></button>
   </div>
 
   <div id="formView">
@@ -125,6 +137,22 @@ summary{cursor:pointer;font-weight:600}
   <div id="manageView" hidden>
     <div class="card"><label style="margin-top:0">Filter<input id="mq" type="search" placeholder="Filter titles…"></label><div id="ml"></div></div>
   </div>
+
+  <div id="statsView" hidden>
+    <div class="seg" id="rng"><button data-r="7" aria-pressed="true">7 days</button><button data-r="30" aria-pressed="false">30 days</button><button data-r="90" aria-pressed="false">90 days</button></div>
+    <div class="sg" id="sCards"></div>
+    <div class="card" style="margin-top:14px">
+      <div class="seg" id="mt" style="margin-top:0"><button data-k="views" aria-pressed="true">Views</button><button data-k="visitors" aria-pressed="false">Visitors</button><button data-k="dl" aria-pressed="false">Downloads</button></div>
+      <div class="bars" id="bars"></div><div class="axis"><span id="ax0"></span><span id="ax1"></span></div>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Top titles <small style="color:var(--mu)">(all time)</small></h3>
+      <div class="seg" id="tsort"><button data-s="views" aria-pressed="true">By views</button><button data-s="dl" aria-pressed="false">By downloads</button><button data-s="cm" aria-pressed="false">By comments</button></div>
+      <table class="tt"><thead><tr><th>Title</th><th>Views</th><th>Downloads</th><th>Comments</th></tr></thead><tbody id="tops"></tbody></table></div>
+    <div class="card"><h3 style="margin-top:0">Comments</h3>
+      <div class="seg" id="cfil" style="margin-bottom:0"><button data-f="all" aria-pressed="true">All</button><button data-f="open" aria-pressed="false">Not replied</button></div>
+      <div id="cmts"></div></div>
+    <p class="msg" id="smsg" role="status"></p>
+  </div>
 </div>
 </div>
 
@@ -191,8 +219,9 @@ auth.onAuthStateChanged(u => {
 function setMode(m) {
   mode = m;
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === m));
-  const manage = m === 'manage';
-  $('#formView').hidden = manage; $('#manageView').hidden = !manage;
+  const manage = m === 'manage', stats = m === 'stats';
+  $('#formView').hidden = manage || stats; $('#manageView').hidden = !manage; $('#statsView').hidden = !stats;
+  if (stats) return loadStats();
   if (manage) return loadList();
   $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv';
   reset();
@@ -408,6 +437,78 @@ $('#ml').addEventListener('click', async e => {
     catch (err) { alert(err.message); }
   }
 });
+
+/* ---------- Analytics + comments ---------- */
+const st = { days: [], titles: [], cms: [], range: 7, metric: 'views', sort: 'views', fil: 'all' };
+const dayStr = o => new Date(Date.now() + 19800000 - o * 864e5).toISOString().slice(0, 10);   // Sri Lanka date, o days ago
+const nf = n => (+n || 0).toLocaleString('en-US');
+const segSet = (id, attr, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === String(v)));
+async function loadStats() {
+  $('#smsg').textContent = 'Loading…'; $('#smsg').className = 'msg';
+  try {
+    const from = dayStr(89);
+    const [a, b, c] = await Promise.all([
+      db.collection('stats').where(firebase.firestore.FieldPath.documentId(), '>=', from).get(),
+      db.collection('titles').get(),
+      db.collection('comments').orderBy('t', 'desc').limit(300).get()
+    ]);
+    st.days = Object.fromEntries(a.docs.map(d => [d.id, d.data()]));
+    st.titles = b.docs.map(d => ({ id: d.id, ...d.data() }));
+    st.cms = c.docs.map(d => ({ id: d.id, ...d.data() }));
+    $('#smsg').textContent = '';
+    paintStats();
+  } catch (err) { $('#smsg').textContent = err.message; $('#smsg').className = 'msg e'; }
+}
+function paintStats() {
+  const n = st.range, ds = Array.from({ length: n }, (_, i) => dayStr(n - 1 - i));
+  const sum = k => ds.reduce((t, d) => t + (+(st.days[d] || {})[k] || 0), 0), today = k => +(st.days[dayStr(0)] || {})[k] || 0;
+  const since = Date.now() - n * 864e5, cmN = st.cms.filter(c => c.t >= since).length;
+  const card = (l, v, t) => `<div class="sc"><small>${l}</small><b>${nf(v)}</b><i>Today: ${nf(t)}</i></div>`;
+  $('#sCards').innerHTML = card('Views', sum('views'), today('views')) + card('Visitors', sum('visitors'), today('visitors')) + card('Downloads', sum('dl'), today('dl')) +
+    card('Comments', cmN, st.cms.filter(c => c.t >= Date.now() - 864e5).length);
+  const vals = ds.map(d => +(st.days[d] || {})[st.metric] || 0), mx = Math.max(1, ...vals);
+  $('#bars').innerHTML = vals.map((v, i) => `<div style="height:${Math.max(2, v / mx * 100)}%" title="${ds[i]}: ${nf(v)}"></div>`).join('');
+  $('#ax0').textContent = ds[0].slice(5); $('#ax1').textContent = ds[n - 1].slice(5) + ' · max ' + nf(mx);
+  const cc = {}; st.cms.forEach(c => { cc[c.tid] = (cc[c.tid] || 0) + 1; });
+  const rows = st.titles.map(x => ({ t: x.title || x.id, views: +x.views || 0, dl: +x.dl || 0, cm: cc[x.id] || 0 })).sort((a, b) => b[st.sort] - a[st.sort]).slice(0, 10);
+  $('#tops').innerHTML = rows.map(r => `<tr><td title="${esc(r.t)}">${esc(r.t)}</td><td>${nf(r.views)}</td><td>${nf(r.dl)}</td><td>${nf(r.cm)}</td></tr>`).join('') || '<tr><td colspan="4" style="color:var(--mu)">No data yet.</td></tr>';
+  paintCm();
+}
+const tName = id => (st.titles.find(x => String(x.id) === String(id)) || {}).title || 'Title #' + id;
+function paintCm() {
+  const open = st.cms.filter(c => !c.reply).length, bd = $('#cmBdg');
+  bd.hidden = !open; bd.textContent = open;
+  const l = st.cms.filter(c => st.fil === 'all' || !c.reply);
+  $('#cmts').innerHTML = l.map(c => `<div class="cmt${c.reply ? '' : ' new'}" data-c="${c.id}">
+<div class="h"><span><strong>${esc(c.n)}</strong> on ${esc(tName(c.tid))}</span><span>${new Date(c.t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span></div>
+<p>${esc(c.m)}</p>${c.reply ? `<div class="rp"><small style="color:var(--mu)">Your reply</small><br>${esc(c.reply)}</div>` : ''}
+<textarea placeholder="${c.reply ? 'Edit your reply…' : 'Write a reply…'}" maxlength="500">${esc(c.reply || '')}</textarea>
+<div class="b"><button class="rpb" data-a="reply">${c.reply ? 'Update reply' : 'Reply'}</button>${c.reply ? '<button class="g" data-a="unreply">Remove reply</button>' : ''}<button class="d" data-a="del">Delete</button></div></div>`).join('') || '<p style="color:var(--mu)">No comments.</p>';
+}
+$('#rng').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.range = +b.dataset.r; segSet('rng', 'r', st.range); paintStats(); });
+$('#mt').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.metric = b.dataset.k; segSet('mt', 'k', st.metric); paintStats(); });
+$('#tsort').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.sort = b.dataset.s; segSet('tsort', 's', st.sort); paintStats(); });
+$('#cfil').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.fil = b.dataset.f; segSet('cfil', 'f', st.fil); paintCm(); });
+$('#cmts').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'), box = b && b.closest('[data-c]'); if (!box) return;
+  const c = st.cms.find(x => x.id === box.dataset.c); if (!c) return;
+  const ref = db.collection('comments').doc(c.id), m = $('#smsg'); m.className = 'msg';
+  try {
+    if (b.dataset.a === 'reply') {
+      const t = box.querySelector('textarea').value.trim();
+      if (!t) { m.textContent = 'Write a reply first.'; m.className = 'msg e'; return; }
+      b.disabled = true; await ref.update({ reply: t, rt: Date.now() }); c.reply = t; c.rt = Date.now(); m.textContent = 'Reply saved – it is now shown on the site.';
+    } else if (b.dataset.a === 'unreply') {
+      await ref.update({ reply: firebase.firestore.FieldValue.delete(), rt: firebase.firestore.FieldValue.delete() }); delete c.reply; delete c.rt; m.textContent = 'Reply removed.';
+    } else if (b.dataset.a === 'del') {
+      if (!confirm(`Delete the comment by ${c.n}?`)) return;
+      await ref.delete(); st.cms = st.cms.filter(x => x !== c); m.textContent = 'Comment deleted.';
+    }
+    paintStats();
+  } catch (err) { b.disabled = false; m.textContent = err.message; m.className = 'msg e'; }
+});
+// unreplied-comment badge on the tab, right after login
+auth.onAuthStateChanged(u => { if (u) db.collection('comments').orderBy('t', 'desc').limit(300).get().then(s => { st.cms = s.docs.map(d => ({ id: d.id, ...d.data() })); paintCm(); }).catch(() => {}); });
 </script>
 </body>
 </html>
