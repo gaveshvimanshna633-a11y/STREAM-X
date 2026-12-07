@@ -46,6 +46,12 @@ summary{cursor:pointer;font-weight:600}
 .cmt .rp{border-left:3px solid var(--red);padding:4px 10px;margin:6px 0;background:#181818;border-radius:0 8px 8px 0;font-size:.9rem}
 .cmt textarea{min-height:60px}.cmt .b{display:flex;gap:6px;margin-top:8px}.cmt .b button{padding:8px 12px;font-size:.85rem}.cmt .b .rpb{flex:1}
 .bdg{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:999px;background:#fff;color:var(--red);font-size:.75rem;line-height:18px}
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;max-height:300px;overflow:auto}
+.pg.pp{grid-template-columns:repeat(4,1fr)}
+.pg button{padding:0;background:#101010;border:2px solid transparent;border-radius:8px;overflow:hidden;line-height:0}
+.pg button img{width:100%;display:block}
+.pg button[aria-pressed=true]{border-color:var(--red)}
+#pmCv{width:100%;height:auto;border-radius:16px;display:block;background:#000}
 [hidden]{display:none!important}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -68,6 +74,7 @@ summary{cursor:pointer;font-weight:600}
   <div class="tabs" role="tablist">
     <button data-m="movie" role="tab">Add Movie</button>
     <button data-m="tv" role="tab">Add TV Series</button>
+    <button data-m="post" role="tab">Post Maker</button>
     <button data-m="manage" role="tab">Manage</button>
     <button data-m="stats" role="tab">Analytics<span class="bdg" id="cmBdg" hidden></span></button>
   </div>
@@ -132,6 +139,27 @@ summary{cursor:pointer;font-weight:600}
       <button id="save" style="margin-top:18px;width:100%">Save to site</button>
       <p class="msg" id="msg" role="status"></p>
     </div>
+  </div>
+
+  <div id="postView" hidden>
+    <div class="card">
+      <label style="margin-top:0">Search TMDB <small>(movie or TV)</small><input id="pmq" type="search" placeholder="Type a title…" autocomplete="off"></label>
+      <div class="res" id="pmres"></div>
+    </div>
+    <div class="card" id="pmBox" hidden>
+      <h3 style="margin-top:0" id="pmTitle"></h3>
+      <canvas id="pmCv" width="1280" height="800"></canvas>
+      <label>Post title <small>(optional – printed on the bottom of the image)</small><input id="pmText" placeholder="Sacred Jewel 2026 [S01 : E01]"></label>
+      <div class="row">
+        <button type="button" id="pmDl" style="margin-top:12px">⬇ Download post image</button>
+        <button type="button" class="g" id="pmPdl" style="margin-top:12px">⬇ Download poster</button>
+      </div>
+      <h3>Backdrop <small style="color:var(--mu)">(tap to choose)</small></h3>
+      <div class="pg" id="pmBk"></div>
+      <h3>Poster <small style="color:var(--mu)">(tap to choose)</small></h3>
+      <div class="pg pp" id="pmPs"></div>
+    </div>
+    <p class="msg" id="pmMsg" role="status"></p>
   </div>
 
   <div id="manageView" hidden>
@@ -219,8 +247,9 @@ auth.onAuthStateChanged(u => {
 function setMode(m) {
   mode = m;
   document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.m === m));
-  const manage = m === 'manage', stats = m === 'stats';
-  $('#formView').hidden = manage || stats; $('#manageView').hidden = !manage; $('#statsView').hidden = !stats;
+  const manage = m === 'manage', stats = m === 'stats', post = m === 'post';
+  $('#formView').hidden = manage || stats || post; $('#manageView').hidden = !manage; $('#statsView').hidden = !stats; $('#postView').hidden = !post;
+  if (post) return;
   if (stats) return loadStats();
   if (manage) return loadList();
   $('#tvBox').hidden = m !== 'tv'; $('#mvBox').hidden = m === 'tv';
@@ -509,6 +538,115 @@ $('#cmts').addEventListener('click', async e => {
 });
 // unreplied-comment badge on the tab, right after login
 auth.onAuthStateChanged(u => { if (u) db.collection('comments').orderBy('t', 'desc').limit(300).get().then(s => { st.cms = s.docs.map(d => ({ id: d.id, ...d.data() })); paintCm(); }).catch(() => {}); });
+/* ---------- Post Maker: TMDB search -> pick backdrop -> logo watermark -> download ---------- */
+const pm = { d: null, kind: 'movie', back: null, poster: null, img: null };
+const pmMsg = (t, e) => { const m = $('#pmMsg'); m.textContent = t; m.className = 'msg' + (e ? ' e' : ''); };
+let pmt = 0;
+$('#pmq').addEventListener('input', () => {
+  clearTimeout(pmt);
+  const v = $('#pmq').value.trim();
+  if (v.length < 2) return $('#pmres').innerHTML = '';
+  pmt = setTimeout(async () => {
+    try {
+      const d = await tm('/search/multi', { query: v });
+      const l = d.results.filter(r => r.media_type === 'movie' || r.media_type === 'tv').slice(0, 12);
+      $('#pmres').innerHTML = l.map(r => {
+        const y = ((r.release_date || r.first_air_date) || '').slice(0, 4);
+        return `<button type="button" class="it" data-k="${r.media_type}" data-id="${r.id}">${r.poster_path ? `<img src="${IMG}w92${r.poster_path}" alt="">` : '<i></i>'}<span>${esc(r.title || r.name)}<small>${y || '—'} · ${r.media_type === 'tv' ? 'TV' : 'Movie'} · TMDB ${(r.vote_average || 0).toFixed(1)}</small></span></button>`;
+      }).join('') || '<p style="color:var(--mu)">No results.</p>';
+    } catch (err) { $('#pmres').innerHTML = `<p class="msg e">${esc(err.message)}</p>`; }
+  }, 400);
+});
+$('#pmres').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) pmPick(b.dataset.k, b.dataset.id); });
+
+async function pmPick(kind, id) {
+  pmMsg('Loading images…');
+  try {
+    const [d, im] = await Promise.all([tm(`/${kind}/${id}`), tm(`/${kind}/${id}/images`, { include_image_language: 'en,null' })]);
+    pm.d = d; pm.kind = kind;
+    const bks = im.backdrops || [], pss = im.posters || [];
+    if (d.backdrop_path && !bks.some(b => b.file_path === d.backdrop_path)) bks.unshift({ file_path: d.backdrop_path });
+    if (d.poster_path && !pss.some(p => p.file_path === d.poster_path)) pss.unshift({ file_path: d.poster_path });
+    const name = d.title || d.name, y = ((d.release_date || d.first_air_date) || '').slice(0, 4);
+    $('#pmTitle').textContent = `${name}${y ? ' (' + y + ')' : ''}`;
+    $('#pmText').value = y ? `${name} ${y}` : name;
+    $('#pmBk').innerHTML = bks.slice(0, 30).map(b => `<button type="button" data-p="${b.file_path}" aria-pressed="false"><img src="${IMG}w300${b.file_path}" alt="" loading="lazy"></button>`).join('') || '<p style="color:var(--mu)">No backdrops.</p>';
+    $('#pmPs').innerHTML = pss.slice(0, 24).map(p => `<button type="button" data-p="${p.file_path}" aria-pressed="false"><img src="${IMG}w185${p.file_path}" alt="" loading="lazy"></button>`).join('') || '<p style="color:var(--mu)">No posters.</p>';
+    $('#pmBox').hidden = false; $('#pmres').innerHTML = '';
+    if (bks[0]) pmSetBack(bks[0].file_path); else { pm.back = null; pm.img = null; pmDraw(); }
+    if (pss[0]) pmSetPoster(pss[0].file_path); else pm.poster = null;
+    pmMsg(bks.length ? 'Choose a backdrop, then download.' : 'This title has no backdrop on TMDB.', !bks.length);
+  } catch (err) { pmMsg(err.message, true); }
+}
+const pmMark = (box, p) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
+function pmSetBack(p) {
+  pm.back = p; pmMark($('#pmBk'), p);
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = () => { pm.img = im; pmDraw(); };
+  im.onerror = () => pmMsg('Could not load that backdrop.', true);
+  im.src = IMG + 'w1280' + p;
+}
+function pmSetPoster(p) { pm.poster = p; pmMark($('#pmPs'), p); }
+$('#pmBk').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pmSetBack(b.dataset.p); });
+$('#pmPs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pmSetPoster(b.dataset.p); });
+$('#pmText').addEventListener('input', () => pmDraw());
+
+// same watermark as the site: URL strip top + bottom, MOVIEMANIALK SUB logo top-left
+function pmDraw() {
+  const cv = $('#pmCv'), c = cv.getContext('2d'), W = cv.width, H = cv.height, k = W / 300;
+  c.clearRect(0, 0, W, H); c.fillStyle = '#101010'; c.fillRect(0, 0, W, H);
+  const im = pm.img;
+  if (im) {
+    const r = Math.max(W / im.width, H / im.height), w = im.width * r, h = im.height * r;
+    c.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+  }
+  // caption gradient + title
+  const t = $('#pmText').value.trim();
+  if (t) {
+    const g = c.createLinearGradient(0, H * .6, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
+    c.fillStyle = g; c.fillRect(0, H * .6, W, H * .4);
+    c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 8 * k / 2;
+    let fs = 11 * k; c.font = `800 ${fs}px "Noto Sans Sinhala","Iskoola Pota",system-ui,Arial,sans-serif`;
+    while (c.measureText(t).width > W - 40 * k / 2 && fs > 14) { fs -= 2; c.font = `800 ${fs}px "Noto Sans Sinhala","Iskoola Pota",system-ui,Arial,sans-serif`; }
+    c.fillText(t, 10 * k, H - 22 * k); c.shadowBlur = 0;
+  }
+  // URL strip (top and bottom, repeat-x)
+  const tile = 105 * k, fsz = 11 * (105 / 170) * k;
+  c.font = `700 ${fsz}px Arial,sans-serif`; c.lineWidth = .6 * (105 / 170) * k; c.textBaseline = 'alphabetic';
+  for (const y of [3 * k + fsz, H - 3 * k - fsz * .25]) for (let x = 0; x < W; x += tile) {
+    c.strokeStyle = 'rgba(0,0,0,.3)'; c.fillStyle = 'rgba(255,255,255,.6)';
+    c.strokeText('www.Sub.moviemanialk.com', x, y); c.fillText('www.Sub.moviemanialk.com', x, y);
+  }
+  // logo
+  const L = 78 * k, s = L / 120, lx = 8 * k, ly = 105 * k * .17;
+  c.save(); c.translate(lx, ly); c.scale(s, s);
+  c.font = 'italic 900 15px "Arial Black",Arial,sans-serif';
+  const w1 = c.measureText('MOVIEMANIA').width, w2 = c.measureText('LK').width, sx = 116 / (w1 + w2);
+  c.save(); c.translate(1, 15); c.scale(sx, 1);
+  c.lineWidth = .5; c.strokeStyle = 'rgba(0,0,0,.35)'; c.fillStyle = '#fff';
+  c.strokeText('MOVIEMANIA', 0, 0); c.fillText('MOVIEMANIA', 0, 0);
+  c.fillStyle = '#e50925'; c.strokeText('LK', w1, 0); c.fillText('LK', w1, 0); c.restore();
+  c.fillStyle = '#e50925'; c.beginPath(); c.roundRect(1, 19, 24, 8, 1.5); c.fill();
+  c.fillStyle = '#fff'; c.font = '900 6.5px Arial,sans-serif'; c.letterSpacing = '1.2px'; c.fillText('SUB', 4, 25.6); c.letterSpacing = '0px';
+  c.fillStyle = 'rgba(229,9,37,.8)'; c.fillRect(28, 22.7, 60, 1.2);
+  c.restore();
+}
+
+const pmSave = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const pmSlug = () => ($('#pmTitle').textContent || 'post').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+$('#pmDl').onclick = () => {
+  if (!pm.img) return pmMsg('Pick a backdrop first.', true);
+  try { $('#pmCv').toBlob(b => b ? pmSave(b, pmSlug() + '-post.jpg') : pmMsg('Could not create the image.', true), 'image/jpeg', .92); }
+  catch (err) { pmMsg(err.message, true); }
+};
+$('#pmPdl').onclick = async () => {
+  if (!pm.poster) return pmMsg('This title has no poster.', true);
+  try {
+    pmMsg('Downloading poster…');
+    const r = await fetch(IMG + 'w780' + pm.poster); if (!r.ok) throw new Error('Poster download failed');
+    pmSave(await r.blob(), pmSlug() + '-poster.jpg'); pmMsg('Poster saved.');
+  } catch (err) { pmMsg(err.message, true); }
+};
 </script>
 </body>
 </html>
