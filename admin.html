@@ -591,7 +591,7 @@ $('#pmBk').addEventListener('click', e => { const b = e.target.closest('[data-p]
 $('#pmPs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pmSetPoster(b.dataset.p); });
 $('#pmText').addEventListener('input', () => pmDraw());
 
-// same watermark as the site: URL strip top + bottom, MOVIEMANIALK SUB logo top-left
+// watermark: sub.moviemanialk.com tiled all over + MOVIEMANIALK SUB logo top-left
 function pmDraw() {
   const cv = $('#pmCv'), c = cv.getContext('2d'), W = cv.width, H = cv.height, k = W / 300;
   c.clearRect(0, 0, W, H); c.fillStyle = '#101010'; c.fillRect(0, 0, W, H);
@@ -610,12 +610,13 @@ function pmDraw() {
     while (c.measureText(t).width > W - 40 * k / 2 && fs > 14) { fs -= 2; c.font = `800 ${fs}px "Noto Sans Sinhala","Iskoola Pota",system-ui,Arial,sans-serif`; }
     c.fillText(t, 10 * k, H - 22 * k); c.shadowBlur = 0;
   }
-  // URL strip (top and bottom, repeat-x)
-  const tile = 105 * k, fsz = 11 * (105 / 170) * k;
-  c.font = `700 ${fsz}px Arial,sans-serif`; c.lineWidth = .6 * (105 / 170) * k; c.textBaseline = 'alphabetic';
-  for (const y of [3 * k + fsz, H - 3 * k - fsz * .25]) for (let x = 0; x < W; x += tile) {
-    c.strokeStyle = 'rgba(0,0,0,.3)'; c.fillStyle = 'rgba(255,255,255,.6)';
-    c.strokeText('www.Sub.moviemanialk.com', x, y); c.fillText('www.Sub.moviemanialk.com', x, y);
+  // sub.moviemanialk.com repeated all over the image (staggered rows)
+  const WM = 'sub.moviemanialk.com', fsz = 7 * k;
+  c.font = `700 ${fsz}px Arial,sans-serif`; c.textBaseline = 'middle'; c.lineWidth = .8 * k;
+  c.strokeStyle = 'rgba(0,0,0,.3)'; c.fillStyle = 'rgba(255,255,255,.38)';
+  const tw = c.measureText(WM).width, gx = tw + 26 * k, gy = 30 * k;
+  for (let y = gy / 2, r = 0; y < H + gy; y += gy, r++) for (let x = (r % 2 ? -gx / 2 : 0); x < W; x += gx) {
+    c.strokeText(WM, x, y); c.fillText(WM, x, y);
   }
   // logo
   const L = 78 * k, s = L / 120, lx = 8 * k, ly = 105 * k * .17;
