@@ -3,7 +3,7 @@
 // Optional per person: joined: 'August 12, 2026'  (the "Joined ..." line is hidden if empty)
 //                      photo: 'https://...jpg'    (round profile photo; empty = default person icon)
 window.CONTRIBUTOR_LIST = [
-  { id: 'nilantha',  name: 'Nilantha Kuruwita',  joined: 'August 12, 2026' },
+  { id: 'Nimsara',  name: 'Samod Nimsara',  joined: 'Dec 1, 2026' },
   { id: 'gavesh',    name: 'GAVESH VIMANSHANA' },
   { id: 'sithum',    name: 'Sithum Sathsara' },
   { id: 'luzzy',     name: 'Luzzy' },
